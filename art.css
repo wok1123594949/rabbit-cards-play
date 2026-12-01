@@ -1,0 +1,230 @@
+.table.has-art {
+  background-image:
+    linear-gradient(180deg, #2616257d, #2b182741 44%, #261723ab),
+    radial-gradient(ellipse at 50% 45%, transparent 36%, #2414227a 100%),
+    var(--felt-art, none),
+    radial-gradient(ellipse at center, #73434d, #35212c);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.table.has-art .preview {
+  position: relative;
+  isolation: isolate;
+}
+
+.table.has-art .preview::before {
+  content: "";
+  position: absolute;
+  inset: -9px -4px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse closest-side, #2b1b2ae6 6%, #2b1b2ab5 48%, transparent 100%);
+}
+
+.table.has-art .preview-result,
+.table.has-art .table-message,
+.table.has-art .deck-count {
+  text-shadow: 0 1px 3px #190f17, 0 0 8px #190f17;
+}
+
+.ticket.has-stage-art .ticket-inside {
+  position: relative;
+  isolation: isolate;
+}
+
+.ticket.has-stage-art .ticket-inside::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 110px;
+  border-radius: 6px 6px 0 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, #f5d199f0, #f9d9a6ce 68%, #f2c88a60), var(--stage-art, none);
+  background-position: center, right 45%;
+  background-repeat: no-repeat;
+  background-size: cover;
+  mask-image: linear-gradient(#000 48%, transparent 100%);
+}
+
+.ticket.has-stage-art .ticket-index,
+.ticket.has-stage-art h2,
+.ticket.has-stage-art p {
+  text-shadow: 0 0 7px #ffe3b6;
+}
+
+.route-option.has-art {
+  --route-art-height: clamp(105px, 16vw, 148px);
+  --route-pane: #422d3a;
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--route-art-height) + 9px);
+  overflow: hidden;
+  background-color: var(--route-pane);
+}
+
+.route-option.has-art:hover,
+.route-option.has-art:focus-visible {
+  --route-pane: #573640;
+}
+
+.route-option.has-art::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: calc(var(--route-art-height) + 12px);
+  pointer-events: none;
+  background-image: linear-gradient(#2a1b2633, transparent 47%, var(--route-pane) 100%), var(--route-art, none);
+  background-position: center, center 47%;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.brand-stamp.has-art,
+.deck-stack.has-art {
+  overflow: hidden;
+}
+
+.brand-stamp.has-art .rabbit-mark,
+.deck-stack.has-art .deck-motif {
+  display: none;
+}
+
+.brand-stamp.has-art img,
+.deck-stack.has-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.brand-stamp.has-art img {
+  padding: 3px;
+  border-radius: 50%;
+  object-position: 50% 46%;
+}
+
+.deck-stack.has-art {
+  padding: 0;
+}
+
+.deck-stack.has-art img {
+  border-radius: inherit;
+}
+
+.crew-card.has-art img {
+  width: min(76%, 220px);
+  object-position: 50% 31%;
+}
+
+.crew-card.has-art::after {
+  background:
+    linear-gradient(0deg, #21141df5 1%, #25172277 41%, transparent 82%),
+    linear-gradient(90deg, #2d1b26 6%, #2d1b26cd 36%, transparent 82%);
+}
+
+.crew-card.has-art .crew-info {
+  text-shadow: 0 1px 4px #190d18, 0 0 8px #190d18;
+}
+
+.gear-slot.has-art {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline-start: 5px;
+}
+
+.gear-slot.has-art img,
+.satchel-slot.has-art img,
+.catalog-entry .catalog-thumb {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  border: 1px solid #b28166;
+  border-radius: 4px;
+  background: #49303b;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+
+.satchel-slot.has-art img {
+  width: 20px;
+  height: 20px;
+}
+
+.satchel-slot.has-art .item-mark { display: none; }
+
+.catalog-entry .catalog-thumb {
+  width: 30px;
+  height: 30px;
+  margin-inline: 3px 7px;
+  vertical-align: middle;
+}
+
+.catalog-entry:has(.relic-thumb) > summary {
+  min-height: 48px;
+  line-height: 48px;
+}
+
+.catalog-entry .catalog-thumb.relic-thumb {
+  width: 42px;
+  height: 42px;
+  object-position: center;
+}
+
+.offer .offer-art.illustrated-art,
+.companion-detail .illustrated-art {
+  display: block;
+  border: 1px solid #9a6b58;
+  border-radius: 5px;
+  background: #432d3a;
+}
+
+.offer .offer-art.illustrated-art {
+  object-position: 50% 40%;
+}
+
+.offer .offer-art.prop-art {
+  object-fit: contain;
+  object-position: center;
+  background: #2d202b;
+}
+
+.catalog-entry-detail:has(.catalog-prop-art) {
+  display: grid;
+  grid-template-columns: clamp(60px, 14vw, 108px) minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+}
+
+.catalog-prop-art {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid #9a6b58;
+  border-radius: 5px;
+  display: block;
+  object-fit: contain;
+}
+
+.companion-detail .illustrated-art {
+  width: 100%;
+  max-height: min(174px, 34dvh);
+  object-fit: contain;
+}
+
+@media (max-width: 650px) {
+  .ticket.has-stage-art .ticket-inside::before { height: 84px; }
+  .table.has-art { background-position: 50% 48%; }
+  .table.has-art .preview::before { inset: -3px 0; }
+  .route-option.has-art { --route-art-height: clamp(78px, 22vw, 112px); }
+  .crew-card.has-art img { width: 82%; object-position: 50% 30%; }
+  .gear-slot.has-art img { width: 17px; height: 17px; }
+  .gear-slot.has-art { gap: 4px; }
+  .catalog-entry .catalog-thumb { width: 27px; height: 27px; }
+  .catalog-entry:has(.relic-thumb) > summary { min-height: 43px; line-height: 43px; }
+  .catalog-entry .catalog-thumb.relic-thumb { width: 37px; height: 37px; }
+}

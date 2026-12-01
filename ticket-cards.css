@@ -1,0 +1,217 @@
+/* The same printed faces are used in the hand, on the felt and in the deck. */
+.card[data-suit] {
+  --card-rim: #aa8d62;
+  --card-edge: #76634a;
+  --card-size: clamp(8px, 25cqw, 27px);
+  --suit-size: clamp(9px, 34cqw, 34px);
+  --suit-center-size: clamp(12px, 68cqw, 72px);
+  --suit-type: Arial, "Segoe UI Symbol", Georgia, serif;
+  container-type: inline-size;
+  color: var(--card-ink);
+  aspect-ratio: .727;
+  border: 1px solid var(--card-rim);
+  background-color: #ebe0bd;
+  background-image: linear-gradient(140deg,#fff5d939 10%,#fff4c81a 45%,#b7964f23), var(--card-paper-image,none);
+  background-size: cover;
+  background-position: center;
+  border-radius: 7px;
+  box-shadow: 0 3px 0 var(--card-edge), 0 6px 12px #091310bd;
+}
+.card[data-suit=spades] { --card-ink: #16232f; --card-thread: #647984; }
+.card[data-suit=clubs] { --card-ink: #173c28; --card-thread: #66765b; }
+.card[data-suit=hearts] { --card-ink: #941630; --card-thread: #a15e63; }
+.card[data-suit=diamonds] { --card-ink: #a4331c; --card-thread: #a46a49; }
+
+.card[data-suit]::before {
+  z-index: 0;
+  inset: 4px;
+  border: 1px solid var(--card-thread);
+  opacity: .55;
+  border-radius: 4px;
+}
+.card[data-suit] .card-corner {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: .11em;
+  left: 6%;
+  top: 4%;
+  font: 750 var(--card-size)/1 var(--number-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -.04em;
+  text-shadow: none;
+}
+.card-corner .card-suit {
+  font: 700 var(--suit-size)/.9 var(--suit-type);
+  letter-spacing: 0;
+}
+.card[data-suit] .card-corner.reverse {
+  inset: auto 6% 4% auto;
+}
+.card[data-suit].court .card-corner {
+  padding-inline: .12em;
+  border-radius: 2px;
+  background: #f9eccd;
+}
+.card[data-suit] .card-suit-center {
+  width: 68%;
+  height: auto;
+  color: inherit;
+  font: 700 var(--suit-center-size)/1 var(--suit-type);
+  text-shadow: none;
+}
+.card[data-suit] .court-plate {
+  width: 65%;
+  aspect-ratio: .79;
+  position: relative;
+  margin-top: 2%;
+  overflow: hidden;
+  background: #29352d;
+  border: 1px solid var(--card-thread);
+  border-radius: 42% 42% 5px 5px / 22% 22% 5px 5px;
+  box-shadow: 0 0 0 2px #f7ecc5, 0 0 0 3px #8d744d;
+}
+.card[data-suit] .court-plate::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px solid #dfba7b86;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.card[data-suit] .card-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 38%;
+  border: none;
+  border-radius: 0;
+}
+.card[data-suit] .card-face.glyph {
+  display: grid;
+  place-items: center;
+  background: #c8a776;
+  color: var(--card-ink);
+  font-size: var(--suit-center-size);
+}
+.card[data-suit].court-silhouette {
+  background-color: #f1e5c4;
+  background-image: none;
+}
+.card[data-suit].court-silhouette .card-corner { padding: 0; background: transparent; }
+.card[data-suit].court-silhouette .card-corner .card-suit { font-size: 1em; }
+.card[data-suit].court-silhouette .court-plate {
+  width: 66%;
+  aspect-ratio: .93;
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.card[data-suit].court-silhouette .court-plate::after { content: none; }
+.card[data-suit].court-silhouette .card-face.glyph { background: transparent; }
+.card[data-suit].court-silhouette img.card-face {
+  object-fit: contain;
+  object-position: center;
+}
+.card[data-suit] .card-seal {
+  position: static;
+  z-index: 2;
+  color: #762c66;
+  font: inherit;
+  text-shadow: 0 0 2px #fff2bc;
+}
+
+.card[data-suit] .playing-enhancements {
+  --enhancement-badge-size: clamp(6px, 21cqw, 20px);
+  gap: clamp(1px, 1.5cqw, 2px);
+}
+
+.card[data-suit] .playing-enhancements > :is(.card-seal, .playing-mark, .playing-finish) {
+  display: grid;
+  place-items: center;
+  inline-size: var(--enhancement-badge-size);
+  block-size: var(--enhancement-badge-size);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.card[data-suit] .card-seal:has(> img.enhancement-art) {
+  border: 1px solid #a27557;
+  background: #edd09b;
+}
+
+.card[data-suit] img.enhancement-art {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+button.card[data-suit]:not(:disabled):hover {
+  border-color: #d8b46f;
+  box-shadow: 0 3px 0 #947646, 0 8px 14px #091310e3;
+}
+button.card[data-suit].selected,button.card[data-suit].selected:not(:disabled):hover {
+  border-color: #d3a346;
+  background-color: #f5dfaa;
+  background-image: linear-gradient(150deg,#fff2c740,#d8932d49), var(--card-paper-image, none);
+  box-shadow: 0 3px 0 #9e7137,0 0 0 2px #e2b159,0 8px 18px #170f0ca8,0 0 15px #d4a55180;
+}
+.card.played[data-suit] {
+  width: clamp(36px, 5.6vw, 78px);
+  min-height: 48px;
+}
+
+.deck-view { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.deck-family { min-width: 0; }
+.deck-family-title {
+  margin-bottom: 5px;
+  color: #bfc5a3;
+  font: 750 14px var(--serif);
+}
+.deck-family:is([data-suit=hearts],[data-suit=diamonds]) .deck-family-title { color: #e8af9a; }
+.deck-row { display: grid; grid-template-columns: repeat(13,minmax(0,1fr)); gap: 5px; }
+.card.deck-cell[data-suit] {
+  display: grid;
+  min-height: 0;
+  padding: 0;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 var(--card-edge),0 3px 5px #09131095;
+}
+.card.deck-cell.drawn { opacity: .54; }
+.card.deck-cell[data-suit]::before { inset: 2px; border-radius: 2px; }
+.card.deck-cell[data-suit]:not(.court-silhouette) .court-plate { box-shadow: 0 0 0 1px #f7ecc5, 0 0 0 2px #8d744d; }
+
+@media (max-width: 650px) {
+  .card[data-suit] {
+    border-radius: 4px;
+    box-shadow: 0 2px 0 var(--card-edge),0 4px 6px #091310a1;
+  }
+  .card[data-suit]::before { inset: 2px; border-radius: 2px; }
+  .card[data-suit] .court-plate { width: 61%; box-shadow: 0 0 0 1px #f7ecc5,0 0 0 2px #8d744d; }
+  .card[data-suit] .court-plate::after { inset: 1px; border-color: #dfba7b62; }
+  .deck-row { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
+}
+
+@container (max-width: 80px) {
+  .card[data-suit]:has(.playing-enhancements) .card-corner.reverse { display: none; }
+}
+
+@container (max-width: 33px) {
+  .card[data-suit].court-silhouette .court-plate {
+    width: min(66%, calc(100% - 10px));
+    aspect-ratio: 1;
+  }
+  .card[data-suit] .playing-enhancements > :is(.card-seal, .playing-mark, .playing-finish),
+  .card[data-suit] .card-seal:has(> img.enhancement-art) {
+    border-width: 0;
+    border-radius: 2px;
+  }
+}

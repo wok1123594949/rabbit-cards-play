@@ -1,0 +1,103 @@
+.orientation-lock { display: none; }
+
+@media (orientation: portrait) {
+  html { overflow: hidden; scrollbar-gutter: auto; }
+  body { min-width: 0; }
+  body > :is(.masthead, .game, #modal), #modal::backdrop { display: none !important; }
+
+  .orientation-lock {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    overflow: auto;
+    background: linear-gradient(155deg, #0b1c15b5, #14281fee 66%, #091911),
+      url("assets/scene-fog.webp") center / cover, #10251d;
+  }
+}
+
+.orientation-placard {
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  width: min(100%, 356px);
+  padding: 25px 18px 28px;
+  border: 1px solid #c2a171;
+  border-radius: 9px;
+  color: #fbebc4;
+  background: var(--grain), linear-gradient(150deg, #34513fe8, #172b24fa 75%);
+  box-shadow: inset 0 0 0 4px #12271eb5, inset 0 0 0 5px #bda46a45, 0 15px 60px #050f0ab0;
+  text-align: center;
+}
+
+.orientation-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #fce3ad;
+  font: 750 21px/1.15 var(--serif);
+  letter-spacing: .06em;
+}
+
+.orientation-brand img {
+  display: block;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #cfb278;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.orientation-emblem {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 97px;
+  height: 82px;
+  color: #efca8a;
+}
+
+.orientation-ring {
+  position: absolute;
+  width: 76px;
+  height: 76px;
+  border: 1px dashed #e1bd7a82;
+  border-radius: 50%;
+}
+
+.orientation-phone {
+  width: 34px;
+  height: 55px;
+  border: 2px solid currentColor;
+  border-radius: 7px;
+  background: linear-gradient(#e6b97939, #35624b55);
+  box-shadow: inset 0 0 0 2px #20372b, 0 0 15px #ebc78923;
+  transform: rotate(-90deg);
+  animation: orientation-turn 2.6s cubic-bezier(.28,.78,.27,1) infinite;
+}
+
+.orientation-phone::after {
+  content: '';
+  display: block;
+  width: 12px;
+  height: 2px;
+  margin: 4px auto;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.orientation-placard h2 { margin: 0; font: 750 clamp(24px, 7vw, 32px)/1.14 var(--serif); }
+.orientation-placard h2:focus { outline: none; }
+.orientation-placard p { margin: 0; color: #d8ceb4; font-size: 14px; line-height: 1.45; }
+
+@keyframes orientation-turn {
+  0%, 17% { transform: rotate(0deg); }
+  43%, 84% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orientation-phone { animation: none; }
+}

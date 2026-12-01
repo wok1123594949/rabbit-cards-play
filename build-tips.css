@@ -1,0 +1,35 @@
+.effect-tip .set-tip {
+  display: grid;
+  gap: 3px;
+  margin-block-start: 7px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid #86a3896b;
+}
+
+.effect-tip .set-tip-title {
+  margin: 0;
+  color: #d3e9b5;
+  font-size: 13px;
+}
+
+.effect-tip .set-tip-tier {
+  color: #ccc9ad;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.effect-tip .set-tip-tier[data-unlocked] { color: #e9efd4; }
+.effect-tip .set-tip-requirement { color: #b5c3a6; font-size: 11px; }
+
+.effect-tip .card-tip-effect + .card-tip-effect { margin-block-start: 2px; }
+.effect-tip .card-tip-effect .effect-description { display: inline; }
+
+.motion-point:is([data-kind="setBase"], [data-kind="setFactor"], [data-kind="setFinal"], [data-kind="setCoins"]) {
+  color: #e3f7c8;
+  border-color: #b0c791;
+}
+
+@media (orientation: landscape) and (max-height: 420px) {
+  .effect-tip .set-tip { gap: 2px; margin-block-start: 5px; padding-block-start: 4px; }
+  .effect-tip .set-tip-tier { font-size: 11px; line-height: 1.25; }
+}

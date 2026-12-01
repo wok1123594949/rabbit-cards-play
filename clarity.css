@@ -1,0 +1,37 @@
+.language-setting {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 7px;
+  align-items: center;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.language-setting select { min-width: 0; min-height: 34px; padding: 4px 6px; }
+.effect-token { font-weight: 750; }
+.effect-tip .effect-token { display: inline; }
+.effect-token[data-effect-tone=base] { color: #aaddbb; }
+.effect-token[data-effect-tone=factor] { color: #e9bbff; }
+.effect-token[data-effect-tone=coins] { color: #ffd47c; }
+.effect-token[data-effect-tone=condition] { color: #a9d4fd; }
+.effect-token[data-effect-tone=final] { color: #fbcda9; }
+.effect-token[data-effect-tone=amount] { color: #f4dd96; }
+
+.hint-strip { min-height: auto; margin: 0; padding: 2px 0; }
+.hint-strip[hidden], #tip-suggest[hidden], #selected-count[hidden] { display: none; }
+.hand-order { flex-wrap: wrap; }
+#tip-suggest { min-height: 34px; padding: 4px 7px; font-size: 12px; }
+.loadout-label h2, .market-card-face strong, .sale-zone-name, .route-option strong { overflow-wrap: anywhere; }
+.route-rule { max-inline-size: 46%; overflow-wrap: anywhere; }
+.hand-order, .hand-readout h2, .ticket-index { min-width: 0; }
+.hand-readout h2, .ticket-index { overflow-wrap: anywhere; }
+.ticket-blind-type { white-space: normal; }
+
+@media (max-width: 650px) {
+  .language-setting select { font-size: 16px; }
+  .hand-controls .hand-order { gap: 4px; }
+  #tip-suggest { min-height: 30px; }
+}

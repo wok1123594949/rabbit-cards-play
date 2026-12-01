@@ -1,0 +1,123 @@
+.loadout .fortune-group:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 8px;
+  max-width: 100%;
+  margin-inline-start: auto;
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.loadout .fortune-group[hidden] { display: none; }
+
+.loadout .fortune-group > .loadout-label {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+.fortune-slots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+}
+
+.fortune-slot {
+  --oracle-rim: #a07e60;
+  --oracle-lift: -4px;
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: end stretch;
+  width: 46px;
+  height: 55px;
+  padding: 0;
+  border: 1px solid var(--oracle-rim);
+  border-radius: 5px;
+  background: #2d3d32;
+  box-shadow: 0 2px 0 #11251c;
+  color: #fff0ce;
+  font: 750 10px/1.15 var(--serif);
+  transition: transform .19s cubic-bezier(.2, .8, .28, 1.18), border-color .16s ease, box-shadow .16s ease;
+}
+
+.fortune-slot[data-kind=fortune] { background: #53392f; }
+.fortune-slot[data-kind=planet] { --oracle-rim: #78978b; background: #263e40; }
+
+.fortune-slot > img {
+  position: absolute;
+  inset: 2px;
+  display: block;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  border-radius: 3px;
+  object-fit: cover;
+  object-position: 50% 43%;
+}
+
+.fortune-slot > :is(.fortune-slot-glyph, .glyph) {
+  align-self: center;
+  justify-self: center;
+  color: #e4c189;
+  font-size: 20px;
+}
+
+.fortune-slot-name {
+  position: relative;
+  min-width: 0;
+  padding: 7px 1px 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(transparent, #14251fee 55%);
+  text-align: center;
+  text-shadow: 0 1px 3px #11251c;
+  overflow-wrap: anywhere;
+}
+
+.fortune-slot.is-empty {
+  place-items: center;
+  color: #b1b7a0;
+  border: 1px dashed #72806c;
+  background: linear-gradient(160deg, #2b3f33, #20342a);
+  box-shadow: inset 0 0 0 3px #21372c;
+  cursor: default;
+}
+
+.fortune-slot.is-empty > :is(.fortune-slot-glyph, .glyph) { color: #94a086; font-size: 12px; }
+.fortune-slot:disabled:not(.is-empty) { filter: saturate(.7); opacity: .72; }
+
+@media (hover: hover) and (pointer: fine) {
+  .fortune-slot:not(:disabled)::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -5px;
+  }
+
+  .fortune-slot:not(:disabled):hover {
+    transform: translateY(var(--oracle-lift));
+    border-color: #d7b675;
+    box-shadow: 0 4px 7px #0d2118b5, 0 0 6px #dfb76c4f;
+  }
+}
+
+.fortune-slot:not(:disabled):is(:focus-visible, [aria-pressed=true]) {
+  transform: translateY(var(--oracle-lift));
+  border-color: #edc789;
+  box-shadow: 0 4px 7px #0d2118b5, 0 0 0 1px #bc9a5ca8, 0 0 8px #dfb76c79;
+}
+
+.fortune-slot:focus-visible { outline-offset: 2px; }
+.fortune-slot:not(:disabled):active { transform: translateY(-1px) scale(.987); }
+
+@media (max-width: 650px) {
+  .loadout .fortune-group:not([hidden]) { flex: 1 0 100%; gap: 3px 7px; margin-inline-start: 0; }
+  .fortune-slots { gap: 4px; }
+  .fortune-slot { --oracle-lift: -3px; height: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fortune-slot { transition: none !important; }
+  .fortune-slot:not(:disabled):is(:hover, :focus-visible, :active, [aria-pressed=true]) { transform: none; }
+}

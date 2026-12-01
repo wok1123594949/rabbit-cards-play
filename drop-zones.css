@@ -1,0 +1,97 @@
+#deck-drop {
+  position: fixed;
+  z-index: 51;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(6px, 1.4dvh, 12px);
+  padding: clamp(6px, 1.5vw, 18px);
+  border: 1px solid #9c9367;
+  border-radius: 8px;
+  color: #f6e5be;
+  background: linear-gradient(155deg, #304738, #1a3025);
+}
+
+#deck-drop[hidden] { display: none; }
+
+#use-zone {
+  border-color: #83bc99;
+  color: #e2f4d8;
+}
+
+#use-zone[data-drop-ready] {
+  border-color: #a8e4b7;
+  background: #315a44;
+  box-shadow: 0 0 0 2px #8dce9f77, 0 6px 18px #132616ac;
+}
+
+#deck-drop-title {
+  margin: 0;
+  font: 750 clamp(12px, 2.6dvh, 21px)/1.2 var(--serif);
+}
+
+#deck-drop-cards {
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(3px, 1dvh, 9px);
+  min-height: 0;
+}
+
+.deck-drop-row {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: clamp(2px, .55vw, 8px);
+  min-width: 0;
+}
+
+.deck-drop-card {
+  display: grid;
+  place-items: center;
+  max-height: 72px;
+  min-width: 0;
+  border: 1px solid #a79264;
+  border-radius: 4px;
+  background: #f1e3be;
+  color: #26372d;
+  font: 750 clamp(10px, 1.95vw, 23px)/1 var(--number-serif);
+  letter-spacing: -.04em;
+  white-space: nowrap;
+}
+
+.deck-drop-card.red { color: #921e35; }
+.deck-drop-card:not([data-drop-eligible]) { opacity: .39; }
+.deck-drop-card[data-drop-ready] {
+  border-color: #72cfa7;
+  background: #b8e4c9;
+  box-shadow: 0 0 0 2px #5da987;
+}
+
+#hand[data-targeting] > .card:not([data-drop-eligible]) { opacity: .55; }
+#hand[data-targeting] > .card[data-drop-eligible] {
+  outline: 2px solid #71ab90;
+  outline-offset: -1px;
+}
+#hand[data-targeting] > .card[data-drop-ready] {
+  outline: 3px solid #8ddcba;
+  box-shadow: 0 0 12px #76cfa1a0;
+}
+
+.game:has(#deck-drop:not([hidden]), #hand[data-targeting]) #sale-zone {
+  inset: auto auto max(9px, env(safe-area-inset-bottom, 0px)) max(8px, calc((100vw - 1340px) / 2 + 20px));
+  width: min(168px, 19vw);
+  transform: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'title' 'refund';
+  min-height: 0;
+  padding: 5px 7px;
+}
+
+.game:has(#deck-drop:not([hidden]), #hand[data-targeting]) #sale-name { display: none; }
+
+body:has(#deck-drop [data-drop-ready], #hand [data-drop-ready], #use-zone[data-drop-ready]) :is(.sale-ghost, .purchase-ghost) {
+  opacity: .62;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .deck-drop-row { gap: 2px; }
+  .game:has(#deck-drop:not([hidden]), #hand[data-targeting]) #sale-title { font-size: 12px; }
+}

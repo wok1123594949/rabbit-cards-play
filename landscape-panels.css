@@ -1,0 +1,241 @@
+@media (orientation: landscape) and (max-height: 560px) {
+  .game:has(.play-area.is-market) { grid-template-rows: minmax(0, 1fr); }
+
+  .game:has(.play-area.is-market) .ledger {
+    max-block-size: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .play-area.is-market .loadout {
+    --loadout-card-width: clamp(24px, calc((100cqw - 15px) / 6), clamp(37px, 11dvh, 52px));
+    --loadout-art-height: clamp(25px, 8dvh, 37px);
+    flex-wrap: nowrap;
+    column-gap: 5px;
+  }
+
+  .play-area.is-market .loadout .loadout-group:not([hidden]) { flex-shrink: 0; }
+
+
+  #market-host {
+    --market-card-width: clamp(49px, 10vw, 93px);
+    --market-card-height: clamp(44px, 16dvh, 86px);
+    --market-gap: clamp(6px, 1vw, 10px);
+    --market-card-gap: clamp(3px, .55vw, 5px);
+    min-block-size: 0;
+    min-inline-size: 0;
+    padding: 4px 6px 2px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scroll-padding-block: 42px 5px;
+  }
+
+  #market-host .market-heading {
+    gap: 6px;
+    margin-block-end: 3px;
+    padding-block-end: 3px;
+  }
+
+  #market-host .market-heading h2 { font-size: 19px; }
+
+  #market-content .market-shelf { margin-block: 5px 4px; }
+  #market-content .market-category { gap: 3px; }
+  #market-content .market-category-title { gap: 5px; font-size: clamp(11px, 2.1vw, 14px); }
+  #market-content .market-card { touch-action: pan-y; }
+  #market-content .market-price { padding: 1px 4px; font-size: 11px; }
+
+  #market-content .shop-actions {
+    position: sticky;
+    inset-block-start: 0;
+    inset-block-end: auto;
+    z-index: 2;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0 -2px;
+    padding: 2px;
+    background: #20372b;
+  }
+
+  #market-content .shop-actions > button,
+  #market-content .market-pack-actions > button {
+    min-inline-size: 0;
+    min-block-size: 33px;
+    padding: 4px 8px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  #market-content .market-pack { padding: 5px; }
+  #market-content .market-pack-title { margin-block-end: 4px; font-size: 17px; }
+  #market-content .market-pack .oracle-rack { gap: 4px; }
+  #market-content .market-pack .pack-card { padding: 4px; }
+  #market-content .market-pack :is(.oracle-art,.offer-art) { height: clamp(44px, 17dvh, 76px); }
+  #market-content .market-pack-actions { margin-block-start: 4px; }
+
+  .purchase-zone {
+    inset-inline-start: max(7px, env(safe-area-inset-left, 0px));
+    inset-block-end: max(6px, env(safe-area-inset-bottom, 0px));
+    inline-size: min(164px, 39vw);
+    min-block-size: 49px;
+    padding: 5px 7px;
+  }
+
+  #purchase-title, #use-title { font-size: 13px; }
+  #purchase-price { font-size: 12px; }
+
+  #modal {
+    position: fixed;
+    inset-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+    inset-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    inline-size: min(48rem, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 14px));
+    max-block-size: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px);
+    margin: auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scroll-padding-block: 45px 47px;
+  }
+
+  #modal .modal-panel { min-inline-size: 0; padding: 0 10px 7px; }
+
+  #modal .modal-head {
+    inset-block-start: 0;
+    align-items: center;
+    gap: 7px;
+    margin-block-end: 6px;
+    padding-block: 5px;
+    border-bottom: 1px solid #687453;
+  }
+
+  #modal .modal-head .eyebrow { margin-block-end: 2px; font-size: 10px; }
+  #modal .modal-head h2 { font-size: clamp(18px, 4.8dvh, 24px); overflow-wrap: anywhere; }
+  #modal .modal-close { flex: 0 0 auto; min-inline-size: 38px; min-block-size: 36px; padding: 0 7px; }
+  #modal .modal-text { margin: 5px 0 8px; line-height: 1.45; }
+  #modal .modal-actions { gap: 5px; margin-block-start: 8px; }
+  #modal .modal-actions > button { min-block-size: 38px; padding: 4px 10px; line-height: 1.2; white-space: normal; }
+  #modal .type-table :is(th,td) { padding: 3px 5px; }
+
+  #modal .route-options { gap: 6px; }
+  #modal .route-option { padding: 8px; }
+  #modal .route-option.has-art { --route-art-height: clamp(48px, 18dvh, 92px); padding-block-start: calc(var(--route-art-height) + 7px); }
+  #modal .route-option strong { font-size: 17px; }
+  #modal .route-option small { margin-block-start: 5px; }
+  #modal .oracle-rack { gap: 5px; }
+  #modal .oracle-rack .oracle-art { height: clamp(47px, 17dvh, 79px); aspect-ratio: auto; }
+  #modal .oracle-detail { grid-template-columns: clamp(62px, 18dvh, 110px) minmax(0, 1fr); }
+  #modal .oracle-target select { min-block-size: 34px; font-size: 16px; }
+  #modal :is(.trace-steps,.source-panel pre) { overscroll-behavior-y: auto; }
+
+  #modal[data-view=catalog] { scroll-padding-block-start: 45px; }
+  #modal .catalog-tabs { gap: 3px; margin-block-end: 5px; }
+  #modal .catalog-tabs .utility,
+  #modal .catalog-pagination .utility { min-block-size: 34px; padding: 3px 6px; line-height: 1.15; }
+  #modal .catalog-filters { gap: 4px; }
+  #modal .catalog-filters .utility { min-block-size: 34px; font-size: 16px; }
+  #modal .catalog-pagination { margin-block: 4px 5px; }
+  #modal .catalog-gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px),1fr)); gap: 5px; }
+  #modal .catalog-gallery .catalog-card-front { gap: 4px; padding: 4px; }
+  #modal .catalog-gallery .catalog-card-name { font-size: 13px; }
+  #modal .catalog-card-art { height: clamp(43px, 16dvh, 79px); }
+  #modal .catalog-gallery .catalog-entry-detail { min-inline-size: 0; margin: 0 4px 5px; }
+
+  #modal .run-setup { gap: 6px; }
+  #modal .run-section legend,
+  #modal .run-field > span { margin-block-end: 4px; }
+  #modal .run-mode-list,
+  #modal .run-deck-list { gap: 4px; }
+  #modal .run-mode-choice { min-block-size: 44px; gap: 4px; padding: 5px; }
+  #modal .run-choice-copy { gap: 2px; }
+  #modal .run-choice-copy small,
+  #modal .run-detail { line-height: 1.35; }
+  #modal .run-deck-list { grid-template-columns: repeat(5, minmax(0,1fr)); }
+  #modal .run-section:disabled .run-deck-list { grid-template-columns: minmax(0,max-content); }
+  #modal .run-deck-choice { min-block-size: 42px; gap: 4px; padding: 4px; }
+  #modal .run-deck-choice strong { font-size: 12px; }
+  #modal .run-choice-art { inline-size: 24px; block-size: 28px; }
+  #modal .run-effect-details summary { min-block-size: 29px; padding-block: 5px; }
+  #modal .run-field .utility { min-block-size: 36px; font-size: 16px; }
+
+  #modal .run-setup-actions {
+    inset-block-end: 0;
+    z-index: 2;
+    margin-block-start: 0;
+    padding: 4px 0 2px;
+  }
+
+  #sale-zone.sale-zone {
+    inset-block-start: auto;
+    inset-block-end: max(6px, env(safe-area-inset-bottom, 0px));
+    inset-inline-start: auto;
+    inset-inline-end: max(7px, env(safe-area-inset-right, 0px));
+    inline-size: min(206px, 43vw);
+    min-block-size: 56px;
+    gap: 2px 6px;
+    padding: 6px 8px;
+    transform: none;
+  }
+
+  #sale-zone .sale-zone-title { font-size: 14px; }
+  #sale-zone .sale-zone-name,
+  #sale-zone .sale-zone-refund { font-size: 12px; }
+  #sale-zone .sale-zone-refund { padding: 3px 5px; }
+  .sale-ghost { inline-size: 62px; grid-template-rows: 46px auto; }
+}
+
+@media (orientation: landscape) and (max-height: 330px) {
+  #market-host .market-heading h2 { font-size: 16px; }
+  #market-content .shop-actions > button,
+  #market-content .market-pack-actions > button { min-block-size: 28px; padding-block: 2px; }
+  #market-content .market-pack-title { font-size: 15px; }
+}
+
+.help-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style-position: inside;
+}
+
+.help-step {
+  min-inline-size: 0;
+  padding: 9px 10px;
+  border-top: 2px solid #b4935b;
+  border-radius: 4px;
+  background: #14291f;
+  color: #e6e3c7;
+  overflow-wrap: anywhere;
+}
+
+.help-step::marker { color: #f3cc89; font-weight: 750; }
+.help-step > strong { color: #f7dfa7; }
+.help-step > p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+
+.help-topic { border-bottom: 1px solid #587159; min-inline-size: 0; }
+
+.help-topic > summary {
+  min-block-size: 42px;
+  padding: 10px 7px;
+  color: #f7dfa7;
+  font-weight: 750;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.help-topic > summary:focus-visible { outline-offset: -2px; }
+.help-topic-body { padding: 0 7px 10px; }
+.help-topic-body > .modal-text:first-child { margin-block-start: 0; }
+.help-topic-body > .modal-text:last-child { margin-block-end: 0; }
+.help-topic-body .type-table :is(th, td) { overflow-wrap: anywhere; }
+.help-topic-body .type-table th[scope=row] { color: inherit; }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .help-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.8rem), 1fr)); gap: 5px; margin-block-end: 5px; }
+  .help-step { padding: 5px 6px; font-size: 13px; }
+  .help-step > p { margin-block-start: 2px; font-size: 12px; line-height: 1.35; }
+  .help-topic > summary { min-block-size: 34px; padding-block: 6px; font-size: 13px; }
+  .help-topic-body { padding-block-end: 7px; }
+}
