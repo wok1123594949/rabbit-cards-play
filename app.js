@@ -10,21 +10,24 @@
   const cardReorder = globalThis.BurrowCardReorder;
   const runSetup = globalThis.BurrowRunSetup;
   const i18n = globalThis.BurrowI18n;
+  const cardTerms = globalThis.BurrowCardTerms;
+  const propCards = globalThis.BurrowPropCards;
+  const stationPayout = globalThis.BurrowStationPayout;
   const byId = id => document.getElementById(id);
   const nodes = Object.fromEntries([
     'home', 'home-start', 'home-resume', 'home-language', 'menu-home', 'language',
     'stage-index', 'stage-title', 'blind-tip', 'bell-track', 'score', 'target', 'progress', 'progress-fill',
-    'hands', 'swaps', 'coins', 'crew', 'crew-count',
-    'preview-kind', 'preview-result', 'played-cards', 'table-message', 'deck', 'deck-count', 'selected-count',
+    'hands', 'swaps', 'coins', 'coin-wallet', 'coin-gain', 'coin-particles', 'crew', 'crew-count',
+    'preview-kind', 'preview-cause', 'preview-total', 'played-cards', 'table-message', 'deck', 'deck-count', 'selected-count',
     'hand', 'hand-order-status', 'sort-hand', 'discard', 'play', 'record', 'help', 'audio', 'audio-label', 'restart', 'table-sparks',
     'modal', 'modal-title', 'modal-eyebrow', 'modal-content', 'modal-close', 'catalog',
-    'game-menu', 'menu-toggle', 'menu-settlement', 'tip-text', 'tip-suggest', 'effect-tip', 'score-beat',
+    'game-menu', 'menu-toggle', 'menu-settlement', 'tip-text', 'tip-suggest', 'effect-tip', 'score-beat', 'build-payoff',
     'score-meter', 'running-base', 'running-factor', 'running-product', 'motion-labels',
     'fortune-group', 'fortune-count', 'fortune-slots',
     'score-flame', 'market-host', 'market-content', 'market-title', 'market-mode', 'hand-zone',
     'sale-zone', 'sale-title', 'sale-name', 'sale-refund', 'sale-status', 'orientation-title',
     'purchase-zone', 'purchase-title', 'purchase-price', 'purchase-status',
-    'use-zone', 'use-title', 'use-status', 'deck-drop', 'deck-drop-title', 'deck-drop-cards',
+    'use-zone', 'use-title', 'use-status', 'tarot-hint', 'deck-drop', 'deck-drop-title', 'deck-drop-cards',
   ].map(id => [id, byId(id)]));
   const table = document.querySelector('.table');
   const ticket = document.querySelector('.ticket');
@@ -34,9 +37,9 @@
   const loadout = document.querySelector('.loadout');
   const saleInventories = { companion: 'companions', fortune: 'fortunes' };
   const saveKey = 'lantern-burrow-run-v1';
-  const recordKey = 'lantern-burrow-record-v2';
+  const recordKey = 'lantern-burrow-record-v3';
   const challengeKey = 'rabbit-cards-cleared-challenges-v1';
-  const endlessRecordKey = 'rabbit-cards-endless-record-v2';
+  const endlessRecordKey = 'rabbit-cards-endless-record-v3';
   let number;
   let compactNumber;
   function refreshNumberFormats() {
@@ -44,12 +47,16 @@
     compactNumber = new Intl.NumberFormat(i18n.locale, { notation: 'compact', maximumFractionDigits: 1 });
   }
   refreshNumberFormats();
-  const baseBeats = new Set(['base','study','card','companion','seal','stage','bell','markBase','finishBase','planetBase','setBase']);
-  const factorBeats = new Set(['planetFactor','finishFactor','companionFactor','setFactor']);
-  const totalBeats = new Set(['multiply','finishFinal','companionFinal','scoreFloor','setFinal']);
+  const baseBeats = new Set(['base','study','card','companion','seal','stage','bell','markBase','finishBase','planetBase','setBase','skipBonus']);
+  const factorBeats = new Set(['planetFactor','finishFactor','companionFactor','setFactor','setTimes']);
+  const finalBonusBeats = new Set(['finishFinal', 'companionFinal', 'setFinal']);
+  const totalBeats = new Set(['multiply', ...finalBonusBeats, 'scoreFloor']);
   const coinBeats = new Set(['markCoins', 'companionCoins', 'setCoins']);
+  const enhancementBeats = new Set(['seal', 'markBase', 'markCoins', 'finishBase', 'finishFactor', 'finishFinal']);
   const suitOrder = ['spades', 'hearts', 'clubs', 'diamonds'];
   const planetForHand = new Map(Object.values(game.PLANETS).map(card => [card.effect.value, card]));
+  const companionFamilies = new Map(globalThis.BurrowRabbits.families.map(family => [family.id, family]));
+  const companionRecommendationText = { duo: '现有伙伴的套装搭档', archetype: '适合当前构筑' };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const portrait = matchMedia('(orientation: portrait)');
 
@@ -59,6 +66,10 @@
   let hasJourney = Boolean(restored);
   let state = restored || game.newRun(undefined, { mode: 'blind', chooseFirst: true });
   let displayedScore = state.score;
+  let walletRun;
+  let displayedCoins;
+  let coinGain = 0;
+  let coinTimer = 0;
   let record = Math.max(Number(read(recordKey)) || 0, state.best);
   let endlessRecord = Number(read(endlessRecordKey)) || 0;
   const savedChallenges = read(challengeKey);
@@ -67,6 +78,7 @@
   let selected = new Set();
   let shownLast = Boolean(state.last);
   let notice = '';
+  let fortuneSelection = null;
   let handKey = '';
   let crewKey = '';
   let fortuneKey = null;
@@ -160,6 +172,8 @@
       effectTarget.setAttribute('aria-pressed', 'false');
     }
     effectTarget = null;
+    delete nodes['effect-tip'].dataset.inspection;
+    nodes['effect-tip'].setAttribute('role', 'tooltip');
     nodes['effect-tip'].hidden = true;
   }
 
@@ -171,31 +185,49 @@
       return;
     }
     const tip = nodes['effect-tip'];
+    const height = window.innerHeight;
+    const framedInspection = height <= 420 && tip.hasAttribute('data-inspection') &&
+      effectTarget.querySelector(':scope > .prop-card-face');
+    if (framedInspection) {
+      const available = Math.max(anchor.top - 16, height - anchor.bottom - 16);
+      tip.style.maxBlockSize = `${Math.max(56, Math.floor(available))}px`;
+    } else {
+      tip.style.removeProperty('max-block-size');
+    }
     const box = tip.getBoundingClientRect();
-    const left = Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - box.width - 8));
+    const offsetX = box.left - (Number.parseFloat(tip.style.left) || 0);
+    const offsetY = box.top - (Number.parseFloat(tip.style.top) || 0);
+    const width = Math.min(document.documentElement.clientWidth, window.innerWidth);
+    const left = Math.max(8, Math.min(anchor.left, width - box.width - 8));
     const above = anchor.top - box.height - 8;
-    const top = above > 8 ? above : Math.min(anchor.bottom + 8, window.innerHeight - box.height - 8);
-    tip.style.left = `${left}px`;
-    tip.style.top = `${Math.max(8, top)}px`;
+    const top = above >= 8 ? above : Math.min(anchor.bottom + 8, height - box.height - 8);
+    tip.style.left = `${left - offsetX}px`;
+    tip.style.top = `${Math.max(8, top) - offsetY}px`;
   }
 
   function appendSetTips(tip, sets, companion) {
     if (!companion) return;
     const { id, prospective } = companion;
     for (const set of sets) {
-      const partner = game.COMPANIONS[set.pieces.companion.find(member => member !== id)];
-      if (!partner) continue;
-      const ready = state.companions.includes(partner.id) && (prospective || state.companions.includes(id));
+      const { pieces } = game.setProgress(state, set.id);
+      const after = pieces + Number(prospective && !state.companions.includes(id));
       const section = element('section', 'set-tip');
-      const title = ready ? `${set.name} · ${prospective ? '购入后联动' : '联动就绪'}` : set.name;
-      const effect = i18n.effect(element('span', 'set-tip-tier'), set.tiers[0].description);
-      effect.toggleAttribute('data-unlocked', ready);
-      section.append(element('strong', 'set-tip-title', title), element('small', 'set-tip-requirement', `搭档 ${partner.name}`), effect);
+      section.append(element('strong', 'set-tip-title', `${set.name} · ${after}/${set.pieces.companion.length}`));
+      const partners = set.pieces.companion.filter(member => member !== id);
+      for (const partnerId of partners) {
+        const partner = game.COMPANIONS[partnerId];
+        if (partner) section.append(element('small', 'set-tip-requirement', `搭档 ${partner.name}`));
+      }
+      for (const tier of set.tiers) {
+        const effect = i18n.effect(element('span', 'set-tip-tier'), `${tier.pieces} 人 · ${tier.description}`);
+        effect.toggleAttribute('data-unlocked', after >= tier.pieces);
+        section.append(effect);
+      }
       tip.append(section);
     }
   }
 
-  function setEffectTip(control, title, description, canPin = false, sets = [], companion = null) {
+  function setEffectTip(control, title, description, canPin = false, sets = [], companion = null, prop = null) {
     const effects = Array.isArray(description) ? description : null;
     control.dataset.effectTitle = title;
     control.dataset.effectDetail = effects ? effects.map(effect => effect.description).join('\n') : description;
@@ -213,21 +245,49 @@
       }
       const tip = nodes['effect-tip'];
       tip.replaceChildren(element('strong', '', control.dataset.effectTitle));
+      const rabbit = game.COMPANIONS[companion?.id];
+      const family = companionFamilies.get(rabbit?.family);
+      const entry = prop || (rabbit && { kind: 'companion', item: rabbit });
+      const keywords = entry && cardTerms.chips(entry.kind, entry.item, i18n);
+      if (family && (pin || !keywords)) tip.append(element('small', 'companion-tip-family', `流派 · ${family.name}`));
+      if (keywords) tip.append(keywords);
       if (effects) {
         for (const effect of effects) {
           const line = element('span', 'card-tip-effect');
           line.append(element('b', '', effect.name), ' · ', i18n.effect(element('span', 'effect-description'), effect.description));
           tip.append(line);
         }
-      } else {
+      } else if (!keywords) {
         tip.append(i18n.effect(element('span', 'effect-description'), control.dataset.effectDetail));
+      } else if (pin) {
+        const rules = element('details', 'card-term-details');
+        rules.open = true;
+        rules.append(element('summary', '', '完整规则'), i18n.effect(element('span', 'effect-description'), control.dataset.effectDetail));
+        rules.addEventListener('toggle', positionEffectTip);
+        tip.dataset.inspection = '';
+        tip.setAttribute('role', 'group');
+        const back = element('details', 'card-term-details');
+        const illustration = element('span', 'card-back prop-tip-back');
+        illustration.setAttribute('aria-hidden', 'true');
+        back.append(element('summary', '', '看牌背'), illustration);
+        back.addEventListener('toggle', positionEffectTip);
+        tip.append(rules, back);
+      } else {
+        tip.append(element('small', 'card-term-instruction', '点卡面看完整规则'));
       }
       if (control.dataset.effectNote) tip.append(element('small', 'sale-tip', control.dataset.effectNote));
+      updateCardScoringTip(tip, control);
+      if (control.dataset.recommendation) {
+        tip.append(element('small', 'companion-tip-recommendation', companionRecommendationText[control.dataset.recommendation]));
+      }
       const growthCap = game.COMPANIONS[companion?.id]?.growthCap;
       if (growthCap && state.companions.includes(companion.id)) {
         tip.append(element('small', 'set-tip-requirement', `本局成长 ${state.companionGrowth[companion.id] || 0} / ${growthCap}`));
       }
-      appendSetTips(tip, sets, companion);
+      if (state.companionUsed?.[companion?.id] && state.companions.includes(companion.id)) {
+        tip.append(element('small', 'set-tip-requirement', '本站已触发'));
+      }
+      if (pin || !keywords) appendSetTips(tip, sets, companion);
       tip.hidden = false;
       positionEffectTip();
     }
@@ -240,9 +300,12 @@
     control.addEventListener('blur', hide);
     if (canPin) {
       control.setAttribute('aria-pressed', 'false');
-      control.addEventListener('click', () => {
+      control.addEventListener('click', event => {
         if (control.hasAttribute('data-effect-pinned')) hideEffectTip();
-        else show(true);
+        else {
+          show(true);
+          if (event.detail === 0) nodes['effect-tip'].querySelector('summary')?.focus({ preventScroll: true });
+        }
       });
     }
     return show;
@@ -254,17 +317,47 @@
     return [name, ...badges].join('，');
   }
 
-  function enhancementBadge(category, entry, className) {
-    const badge = element('span', className);
-    const illustration = art.forEntry(category, entry);
-    if (illustration?.startsWith('final-')) {
-      const icon = image(illustration, 'enhancement-art', '', entry.symbol);
-      icon.draggable = false;
-      badge.append(icon);
+  const nonScoringReason = '这张牌未组成牌型，不计分。';
+  const searchedCardNote = '这张牌由伙伴在换牌时找来。';
+  const sealEffect = { name: '灯印', description: '本牌计分时，底分 +11。' };
+  const newSealNote = '本手新盖的灯印从下次计分起生效。';
+
+  function updateCardScoringTip(tip, control) {
+    const note = tip.querySelector('.card-scoring-note');
+    if (control.hasAttribute('data-non-scoring')) {
+      if (!note) tip.append(element('small', 'sale-tip card-scoring-note', nonScoringReason));
     } else {
-      badge.textContent = entry.symbol;
+      note?.remove();
     }
-    return badge;
+  }
+
+  function updateCardScoring(item, excluded) {
+    if (item.hasAttribute('data-non-scoring') === excluded) return;
+    item.toggleAttribute('data-non-scoring', excluded);
+    updateCardNotes(item);
+    if (effectTarget === item) {
+      updateCardScoringTip(nodes['effect-tip'], item);
+      positionEffectTip();
+    }
+  }
+
+  function updateCardNotes(item) {
+    const excluded = item.hasAttribute('data-non-scoring');
+    const found = item.hasAttribute('data-redraw-found');
+    const title = [excluded && nonScoringReason, found && searchedCardNote, item.dataset.cardEffectTitle].filter(Boolean).join('\n');
+    if (title) item.title = title;
+    else item.removeAttribute('title');
+    const note = [excluded && '不计分', found && searchedCardNote].filter(Boolean).join('\n');
+    if (note) item.setAttribute('aria-description', note);
+    else item.removeAttribute('aria-description');
+  }
+
+  function showNewSeal(item, animate = false) {
+    if (!item || item.dataset.enhancement === 'seal') return;
+    item.dataset.enhancement = 'seal';
+    item.dataset.enhancementStyle = 'seal';
+    item.title = [item.title, newSealNote].filter(Boolean).join('\n');
+    if (animate && !reducedMotion.matches) replayAnimation(item, 'enhancement-applied');
   }
 
   function cardFace(card, interactive, index) {
@@ -277,8 +370,6 @@
     item.dataset.card = card.id;
     item.dataset.suit = card.suit;
     item.dataset.rank = card.rank;
-    if (card.mark) item.dataset.mark = card.mark;
-    if (card.finish) item.dataset.finish = card.finish;
     if (interactive) {
       item.setAttribute('aria-label', `${cardName(card)}，快捷键 ${index + 1}`);
       item.setAttribute('aria-keyshortcuts', 'Shift+ArrowLeft Shift+ArrowRight');
@@ -306,20 +397,11 @@
     const mark = game.MARKS[card.mark];
     const finish = game.FINISHES[card.finish];
     if (card.seal || mark || finish) {
-      const badges = element('span', 'playing-enhancements');
-      badges.setAttribute('aria-hidden', 'true');
-      if (card.seal) {
-        const seal = enhancementBadge('seal', { id: 'seal', symbol: '✦' }, 'card-seal');
-        seal.title = '灯印 · 计分底数 +11';
-        badges.append(seal);
-      }
-      if (mark) badges.append(enhancementBadge('mark', mark, 'playing-mark'));
-      if (finish) badges.append(enhancementBadge('finish', finish, 'playing-finish'));
-      item.append(badges);
-    }
-    if (mark || finish) {
-      const effects = [mark, finish].filter(Boolean);
-      item.title = effects.map(effect => effect.description).join('\n');
+      item.dataset.enhancement = card.seal ? 'seal' : mark ? 'mark' : 'finish';
+      item.dataset.enhancementStyle = card.seal ? 'seal' : (mark || finish).id;
+      const effects = [card.seal && sealEffect, mark, finish].filter(Boolean);
+      item.dataset.cardEffectTitle = effects.map(effect => effect.description).join('\n');
+      item.title = item.dataset.cardEffectTitle;
       if (interactive) {
         const sets = [...new Set([...game.setLinks('mark', card.mark), ...game.setLinks('finish', card.finish)])];
         const show = setEffectTip(item, `${suit.label} ${rank}`, effects, false, sets);
@@ -347,7 +429,7 @@
   }
 
   function chooseCard(id) {
-    if (portrait.matches || state.phase !== 'play' || handReorder.active() || saleDrag.active()) return;
+    if (portrait.matches || handSettling() || state.phase !== 'play' || handReorder.active() || saleDrag.active()) return;
     interruptSettlement();
     const control = [...nodes.hand.children].find(card => card.dataset.card === id);
     const from = reducedMotion.matches ? null : control?.getBoundingClientRect();
@@ -371,7 +453,7 @@
   }
 
   function handFaceKey(hand) {
-    return hand.map(card => [card.id, card.seal, card.mark, card.finish].join('/')).join(',');
+    return hand.map(card => [card.id, card.suit, card.rank, card.seal, card.mark, card.finish].join('/')).join(',');
   }
 
   function updateHand() {
@@ -392,7 +474,12 @@
       const active = selected.has(item.dataset.card);
       item.classList.toggle('selected', active);
       item.setAttribute('aria-pressed', String(active));
-      item.disabled = state.phase !== 'play';
+      item.disabled = state.phase !== 'play' || handSettling();
+      const found = item.dataset.card === state.searchedCardId;
+      if (item.hasAttribute('data-redraw-found') !== found) {
+        item.toggleAttribute('data-redraw-found', found);
+        updateCardNotes(item);
+      }
     }
     const manual = state.handOrder.length > 0;
     const rankSort = sorting === 'rank';
@@ -407,6 +494,7 @@
     const nextKey = state.companions.join(',');
     if (crewKey === nextKey) return;
     crewKey = nextKey;
+    loadout.style.setProperty('--crew-slots', Math.max(3, state.companions.length));
     nodes['crew-count'].textContent = `${state.companions.length} / ${game.MAX_COMPANIONS} 位同行`;
     const companions = state.companions.map((id, index) => {
       const rabbit = game.COMPANIONS[id];
@@ -415,7 +503,8 @@
       markSellable(control, 'companion', id, index);
       control.setAttribute('aria-keyshortcuts', 'Shift+ArrowLeft Shift+ArrowRight');
       control.setAttribute('aria-label', `${rabbit.name}，查看能力`);
-      mountIllustration(control, art.forEntry('companion', rabbit), 'crew-portrait');
+      control.append(propCards.front('companion', rabbit, { className: 'loadout-prop-face' }));
+      if (rabbit.term) control.append(element('span', 'crew-term', rabbit.term));
       setEffectTip(control, rabbit.name, rabbit.description, true, game.setLinks('companion', id), { id });
       return control;
     });
@@ -437,17 +526,19 @@
         control.disabled = true;
         control.classList.add('is-empty');
         control.setAttribute('aria-label', `第 ${index + 1} 格，空`);
-        control.append(element('span', 'fortune-slot-glyph', '◇'));
+        const icon = element('span', 'fortune-slot-glyph');
+        icon.setAttribute('aria-hidden', 'true');
+        control.append(icon);
         return control;
       }
       const kind = oracleKind(card);
-      const type = kind === 'planet' ? '星历牌' : '塔罗牌';
+      const type = kind === 'planet' ? '星历牌' : '机务票';
       control.dataset.oracle = card.id;
       control.dataset.kind = kind;
       markSellable(control, 'fortune', card.id, index);
       control.setAttribute('aria-label', `第 ${index + 1} 格，${card.name}，${type}`);
-      control.append(image(art.forEntry(kind, card), 'fortune-slot-art', '', '✧'));
-      setEffectTip(control, `${card.name} · ${type}`, card.description, true, game.setLinks(kind, card.id));
+      control.append(propCards.front(kind, card, { className: 'loadout-prop-face' }));
+      setEffectTip(control, `${card.name} · ${type}`, card.description, true, game.setLinks(kind, card.id), null, { kind, item: card });
       return control;
     });
     nodes['fortune-slots'].replaceChildren(...slots);
@@ -460,7 +551,7 @@
   }
 
   function saleAvailable() {
-    return nodes.home.hidden && !portrait.matches && !resolving && !state.pack &&
+    return nodes.home.hidden && !portrait.matches && !handSettling() && !state.pack &&
       (state.phase === 'play' || (state.phase === 'shop' && !nodes['market-host'].hidden));
   }
 
@@ -492,7 +583,6 @@
     save();
     render();
     if (phase === 'shop') showMarket(false);
-    replayAnimation(nodes.coins, 'meter-tick');
     const sameKind = [...loadout.querySelectorAll(`[data-sell-kind="${kind}"]:not(:disabled)`)];
     const next = sameKind[Math.min(slot, sameKind.length - 1)] || (phase === 'shop' ? nodes['market-title'] : nodes.hand.firstElementChild);
     next?.focus({ preventScroll: true });
@@ -517,17 +607,36 @@
     return zoneDrop(nodes['use-zone']);
   }
 
-  function ownedUse({ kind, id, slot, inventory }) {
+  function heldFortuneSample(source) {
+    return fortuneSelection?.source === source ? fortuneSelection.cardId : undefined;
+  }
+
+  function setFortuneHint(text = '', visible = false) {
+    nodes['use-status'].textContent = text;
+    nodes['tarot-hint'].hidden = !visible;
+    nodes['tarot-hint'].textContent = visible ? text : '';
+  }
+
+  function clearFortuneSelection() {
+    if (!fortuneSelection) return;
+    fortuneSelection.source.removeAttribute('data-tarot-pending');
+    [...nodes.hand.children].find(card => card.dataset.card === fortuneSelection.cardId)?.removeAttribute('data-tarot-example');
+    fortuneSelection = null;
+    setFortuneHint();
+  }
+
+  function ownedUse({ kind, id, slot, inventory, source }) {
     if (kind !== 'fortune' || inventory[slot] !== id) return null;
     const card = game.fortuneCard(id);
     if (!card) return null;
     if (card.target !== 'card') return game.canUseFortune(state, id) ? {} : null;
     const pool = state.phase === 'shop' ? state.deck : state.hand;
-    const targets = new Set(pool.filter(target => game.canUseFortune(state, id, target.id)).map(target => target.id));
-    return targets.size ? { targets } : null;
+    const sample = heldFortuneSample(source);
+    const targets = new Set(pool.filter(target => game.canSelectFortuneTarget(state, id, target.id, sample ? [sample] : [])).map(target => target.id));
+    return targets.size ? { targets, sample } : null;
   }
 
-  function deckDrop(title, eligible) {
+  function deckDrop(title, eligible, markedId) {
     const view = nodes['deck-drop'];
     const field = nodes['deck-drop-cards'];
     const frame = nodes['market-host'].getBoundingClientRect();
@@ -540,11 +649,13 @@
     for (const suit of suitOrder) {
       const row = element('div', 'deck-drop-row');
       const cards = state.deck.filter(card => card.suit === suit).slice().sort((a, b) => b.rank - a.rank);
+      row.style.setProperty('--suit-card-count', Math.max(13, cards.length));
       for (const card of cards) {
         const face = element('span', 'deck-drop-card', `${game.rankLabel(card.rank)}${game.SUITS[suit].symbol}`);
         face.dataset.targetCard = card.id;
         face.classList.toggle('red', game.SUITS[suit].red);
         face.toggleAttribute('data-drop-eligible', eligible.has(card.id));
+        face.toggleAttribute('data-tarot-example', card.id === markedId);
         face.title = cardName(card);
         row.append(face);
       }
@@ -564,14 +675,28 @@
   }
 
   function showOwnedUse(action) {
+    if (fortuneSelection && fortuneSelection.source !== action.source) clearFortuneSelection();
     const plan = ownedUse(action);
     if (!plan) return null;
     if (!plan.targets) return useZone('拖到这里使用');
-    if (state.phase === 'shop') return deckDrop('拖到要改造的牌上', plan.targets);
-    const targets = [...nodes.hand.children].filter(card => plan.targets.has(card.dataset.card));
+    const instruction = fortuneTargetInstruction(action.id, plan.sample);
+    return openFortuneTargets(instruction, plan.targets, plan.sample);
+  }
+
+  function fortuneTargetInstruction(id, sample) {
+    const type = game.fortuneCard(id).effect.type;
+    if (type === 'copy-rank') return sample ? '再拖到接收点数的牌上' : '先拖到要复制点数的牌上';
+    if (type === 'remove') return '拖到要移除的牌上';
+    if (['seal', 'mark', 'finish'].includes(type)) return '拖到未附魔的牌上';
+    return '拖到要改造的牌上';
+  }
+
+  function openFortuneTargets(instruction, eligible, markedId) {
+    if (state.phase === 'shop') return deckDrop(instruction, eligible, markedId);
+    const targets = [...nodes.hand.children].filter(card => eligible.has(card.dataset.card));
     nodes.hand.dataset.targeting = '';
     for (const card of targets) card.dataset.dropEligible = '';
-    nodes['use-status'].textContent = '拖到要改造的牌上';
+    setFortuneHint(instruction, true);
     return {
       targetAt(x, y) {
         const target = document.elementFromPoint(x, y)?.closest('#hand [data-drop-eligible]');
@@ -580,7 +705,7 @@
       close() {
         delete nodes.hand.dataset.targeting;
         for (const card of targets) delete card.dataset.dropEligible;
-        nodes['use-status'].textContent = '';
+        setFortuneHint(fortuneSelection ? '再拖到接收点数的牌上' : '', Boolean(fortuneSelection));
       },
     };
   }
@@ -590,7 +715,26 @@
     const current = state.fortunes;
     if (current.length !== inventory.length || current.some((entry, index) => entry !== inventory[index])) return false;
     const targetId = target.dataset.targetCard || target.dataset.card;
-    if (!game.useFortune(state, id, targetId, slot)) return false;
+    const sample = heldFortuneSample(source);
+    const staged = game.fortuneTargetCount(id) === 2;
+    if (staged && !sample) {
+      if (!game.canSelectFortuneTarget(state, id, targetId)) return false;
+      fortuneSelection = { source, cardId: targetId };
+      source.dataset.tarotPending = '';
+      if (phase === 'play') target.dataset.tarotExample = '';
+      setFortuneHint('再拖到接收点数的牌上', true);
+      return true;
+    }
+    const removing = game.fortuneCard(id).effect.type === 'remove';
+    const dealFrom = removing && phase === 'play' ? motion.capture(nodes.hand) : undefined;
+    if (!game.useFortune(state, id, staged ? [sample, targetId] : targetId, slot)) return false;
+    if (removing) selected.delete(targetId);
+    finishFortuneUse(id, name, targetId, dealFrom);
+    return true;
+  }
+
+  function finishFortuneUse(id, name, targetId, dealFrom) {
+    const phase = state.phase;
     interruptSettlement();
     hideEffectTip();
     shownLast = false;
@@ -599,19 +743,21 @@
     if (kindUsed === 'planet') {
       const handId = card.effect.value;
       const handName = game.HANDS.find(hand => hand.id === handId).name;
-      notice = `${handName}升至 ${state.planetLevels[handId]} 级。`;
+      notice = `${handName}升至 ${(state.planetLevels[handId] || 0) + 1} 级。`;
     } else {
-      notice = `已使用${name}。`;
+      notice = state.pendingTrace.at(-1)?.detail || `已使用${name}。`;
     }
     sound.play(kindUsed === 'planet' ? 'planet' : card.effect.type === 'seal' ? 'seal' : 'tarot');
     save();
-    render();
+    render({ dealFrom });
     if (phase === 'shop') showMarket(false);
-    nodes['use-status'].textContent = notice;
+    setFortuneHint(notice);
     const affected = [...nodes.hand.children].find(card => card.dataset.card === targetId && !card.disabled);
-    const next = loadout.querySelector(`[data-sell-kind="${kind}"]:not(:disabled)`);
+    if (affected && phase === 'play' && !reducedMotion.matches && ['seal', 'mark', 'finish'].includes(card.effect.type)) {
+      replayAnimation(affected, 'enhancement-applied');
+    }
+    const next = loadout.querySelector('[data-sell-kind="fortune"]:not(:disabled)');
     (affected || next || (phase === 'shop' ? nodes['market-title'] : nodes.hand.firstElementChild))?.focus({ preventScroll: true });
-    return true;
   }
 
   function oracleKind(card) {
@@ -662,7 +808,39 @@
     nodes.target.title = `目标 ${number.format(state.stage.target)} 分`;
   }
 
-  function updateLedger(scoreShown = state.score) {
+  function clearCoinGain() {
+    clearTimeout(coinTimer);
+    coinGain = 0;
+    nodes['coin-gain'].hidden = true;
+    nodes['coin-particles'].replaceChildren();
+    nodes['coin-wallet'].removeAttribute('data-gaining');
+  }
+
+  function updateCoins(balance) {
+    const change = walletRun === state ? balance - displayedCoins : 0;
+    if (walletRun !== state || change < 0) clearCoinGain();
+    walletRun = state;
+    displayedCoins = balance;
+    const amount = number.format(balance);
+    if (nodes.coins.textContent !== amount) nodes.coins.textContent = amount;
+    if (change <= 0 || !nodes.home.hidden || portrait.matches || document.hidden) return;
+
+    coinGain += change;
+    const badge = nodes['coin-gain'];
+    badge.textContent = `+${number.format(coinGain)}`;
+    badge.hidden = false;
+    if (!reducedMotion.matches) {
+      const wallet = nodes['coin-wallet'];
+      wallet.removeAttribute('data-gaining');
+      nodes['coin-particles'].replaceChildren(element('i'), element('i'), element('i'));
+      void wallet.offsetWidth;
+      wallet.dataset.gaining = '';
+    }
+    clearTimeout(coinTimer);
+    coinTimer = setTimeout(clearCoinGain, 760);
+  }
+
+  function updateLedger(scoreShown = state.score, coinsShown = state.coins) {
     const blind = state.stage.blindType;
     const limit = game.totalRounds(state);
     const endlessStage = state.endless && state.round > limit;
@@ -675,6 +853,7 @@
     if (blind) ticket.dataset.blind = blind;
     else delete ticket.dataset.blind;
     nodes['stage-title'].textContent = state.stage.name;
+    nodes['stage-title'].title = state.stage.name;
     art.background(ticket, 'has-stage-art', '--stage-art', `scene-${state.stage.scene || state.stage.id}`);
     const rule = game.ruleFor(state);
     nodes['blind-tip'].hidden = state.round === 1 || !rule.label;
@@ -684,10 +863,12 @@
     updateTargetLabel();
     nodes.hands.textContent = state.handsLeft;
     nodes.swaps.textContent = state.swapsLeft;
-    nodes.coins.textContent = state.coins;
-    const payout = state.phase === 'shop' && state.payout;
-    if (payout) nodes.coins.title = `站台奖励 ${payout.base} + 剩余出牌 ${payout.unusedHands} + 利息 ${payout.interest} 金币`;
-    else nodes.coins.removeAttribute('title');
+    updateCoins(coinsShown);
+    const payout = coinsShown === state.coins && (state.phase === 'shop' || state.phase === 'won') && state.payout;
+    if (payout) {
+      const summary = `站台奖励 ${payout.base} + 剩余出牌 ${payout.unusedHands} + 利息 ${payout.interest} 金币`;
+      nodes['coin-wallet'].title = payout.bounty ? `${summary}\n终点赏金 +${payout.bounty} 金币` : summary;
+    } else nodes['coin-wallet'].removeAttribute('title');
     nodes['deck-count'].textContent = `余 ${state.draw.length} 张`;
     const records = [`车次号 ${state.seed}`];
     if (record) records.unshift(`最高单手 ${number.format(record)}`);
@@ -695,19 +876,67 @@
     nodes.record.textContent = records.join(' · ');
   }
 
-  function updateTable() {
+  function signedScore(amount) {
+    return `${amount < 0 ? '−' : '+'}${number.format(Math.abs(amount))}`;
+  }
+
+  function updateFinalAdjustment(result) {
+    const breakdown = nodes['preview-cause'];
+    const effects = result?.trace.filter(step => step.status === 'applied' && finalBonusBeats.has(step.kind)) || [];
+    breakdown.hidden = !effects.length && !result?.floorApplied;
+    breakdown.replaceChildren();
+    breakdown.removeAttribute('title');
+    if (breakdown.hidden) return;
+
+    if (effects.length) {
+      const labels = [...new Set(effects.map(step => step.label))];
+      const amount = signedScore(result.finalBonus);
+      const source = labels.join(' · ');
+      const row = element('span', 'preview-adjustment');
+      row.append(element('strong', '', amount), element('span', '', '结算分'));
+      breakdown.append(row, element('span', 'preview-source', source));
+      breakdown.title = `${amount} 结算分 · ${source}`;
+    }
+    if (result.floorApplied) breakdown.append(element('span', 'preview-source', '最低 0 分'));
+  }
+
+  function updateTable({ awaitingScore = false } = {}) {
     const committed = (state.phase === 'shop' || shownLast) && state.last;
     const result = committed || game.preview(state, selectedForPlay());
+    const scoring = result ? new Set((result.scoringCards || result.cards).map(card => card.id)) : null;
     const heading = nodes['preview-kind'];
     if (result && !committed) {
-      const level = state.planetLevels[result.hand.id] || 0;
+      const level = (state.planetLevels[result.hand.id] || 0) + 1;
       heading.title = `${result.hand.name} · ${level} 级`;
     } else {
       heading.removeAttribute('title');
     }
+    for (const item of nodes.hand.children) {
+      const id = item.dataset.card;
+      updateCardScoring(item, Boolean(!committed && scoring && selected.has(id) && !scoring.has(id)));
+    }
     const slots = [];
+    const activeCompanions = new Set(result && !committed ? result.trace
+      .filter(step => (step.kind === 'companionUtility' && step.status === 'pending') ||
+        (step.status === 'applied' && step.source.startsWith('COMPANIONS.') && step.source.endsWith('.points')))
+      .map(step => step.source.split('.')[1]) : []);
+    for (const card of nodes.crew.children) {
+      const active = activeCompanions.has(card.dataset.sellId);
+      card.toggleAttribute('data-companion-trigger', active);
+      if (active) card.setAttribute('aria-description', '本手会触发');
+      else card.removeAttribute('aria-description');
+    }
     if (committed) {
-      result.cards.forEach((card, index) => slots.push(cardFace(card, false, index)));
+      const newSeals = new Set((result.trace || []).filter(step => step.kind === 'companionUtility' && step.unit === '张' && step.status === 'applied').map(step => step.cardId));
+      result.cards.forEach((card, index) => {
+        const face = cardFace(card, false, index);
+        updateCardScoring(face, !scoring.has(card.id));
+        if (!awaitingScore) {
+          face.toggleAttribute('data-scored', scoring.has(card.id));
+          if (newSeals.has(card.id)) showNewSeal(face);
+        }
+        slots.push(face);
+      });
     }
     nodes['played-cards'].replaceChildren(...slots);
     table.classList.toggle('has-played', Boolean(committed));
@@ -715,34 +944,44 @@
       heading.textContent = result.hand.name;
       nodes['running-base'].textContent = number.format(result.base + result.cardPoints + result.bonus);
       nodes['running-factor'].textContent = number.format(result.factor);
-      const amount = element('strong', '', number.format(result.score));
-      nodes['preview-result'].replaceChildren(committed ? '本手 · ' : '预计 · ', amount, ' 分');
+      const amount = element('strong', '', shortScore(result.score));
+      if (result.score >= 10000) amount.title = `${number.format(result.score)} 分`;
+      nodes['preview-total'].replaceChildren(committed ? '本手 · ' : '预计 · ', amount, ' 分');
     } else {
       heading.textContent = '选牌出手';
       nodes['running-base'].textContent = nodes['running-factor'].textContent = '—';
-      nodes['preview-result'].textContent = '';
+      nodes['preview-total'].replaceChildren();
     }
+    updateFinalAdjustment(result);
     nodes['running-product'].hidden = true;
-    nodes['table-message'].textContent = committed ? `本手得 ${number.format(result.score)} 分` : '';
+    const payoff = committed ? buildPayoff(result) : null;
+    nodes['table-message'].textContent = !committed ? '' : payoff
+      ? `本手得 ${number.format(result.score)} 分 · ${payoff.label}` : `本手得 ${number.format(result.score)} 分`;
     updateTips(committed ? null : result);
   }
 
   function updateTips(preview) {
-    const advice = notice || tips.context(game, state, preview);
+    const advice = handSettling() ? '' : notice || tips.context(game, state, preview);
     nodes['tip-text'].parentElement.hidden = !advice;
     nodes['tip-text'].textContent = advice;
-    nodes['tip-suggest'].disabled = state.phase !== 'play' || !state.hand.length;
+    nodes['tip-suggest'].disabled = handSettling() || state.phase !== 'play' || !state.hand.length;
     nodes['tip-suggest'].hidden = state.phase !== 'play';
+    const pair = tips.learnerPair(state);
+    for (const tile of nodes.hand.children) tile.toggleAttribute('data-learner-card', pair.includes(tile.dataset.card));
   }
 
   function recommend() {
-    if (portrait.matches || state.phase !== 'play' || handReorder.active() || saleDrag.active()) return;
+    if (portrait.matches || handSettling() || state.phase !== 'play' || handReorder.active() || saleDrag.active()) return;
     interruptSettlement();
-    const choice = tips.suggest(game, state, orderedHand());
+    const hand = orderedHand();
+    const guided = tips.learnerPair(state, hand);
+    const choice = guided.length ? { ids: guided, score: game.preview(state, guided).score } : tips.suggest(game, state, hand);
     if (!choice) return;
+    const ordered = Boolean(choice.handOrder && game.setHandOrder(state, choice.handOrder));
+    if (ordered) save();
     selected = new Set(choice.ids);
-    notice = state.handsLeft === 1 && state.score + choice.score < state.stage.target
-      ? '' : '已选好，点「出牌」确认。';
+    notice = (state.tutorial && state.round === 1) || (state.handsLeft === 1 && state.score + choice.score < state.stage.target)
+      ? '' : ordered ? '已按计分顺序选牌。' : '已选好，点「出牌」确认。';
     shownLast = false;
     sound.play('select', selected.size - 1);
     updateHand();
@@ -750,14 +989,20 @@
     updateActions();
   }
 
+  function handSettling() {
+    return resolving || state.pendingDraw > 0;
+  }
+
   function updateActions() {
     const playing = state.phase === 'play';
-    const label = { shop: '打开夜市', route: '选择下一站', won: '查看车程记录', lost: '查看牌局结果' };
-    nodes.play.firstElementChild.textContent = playing ? '出牌' : label[state.phase];
+    const busy = handSettling();
+    const label = { payout: '查看过站结算', shop: '打开夜市', route: '选择下一站', won: '查看车程记录', lost: '查看牌局结果' };
+    nodes.play.firstElementChild.textContent = busy ? '结算中' : playing ? '出牌' : label[state.phase];
     if (playing && selected.size) nodes.play.setAttribute('aria-label', `出牌，已选 ${selected.size} 张`);
     else nodes.play.removeAttribute('aria-label');
-    nodes.play.disabled = playing && !selected.size;
-    nodes.discard.disabled = !playing || !state.swapsLeft || !selected.size || state.draw.length < selected.size;
+    nodes.play.disabled = busy || (playing && !selected.size);
+    nodes.discard.disabled = busy || !playing || !state.swapsLeft || !selected.size || state.draw.length < selected.size;
+    nodes['sort-hand'].disabled = busy || !playing;
   }
 
   function updateAudio() {
@@ -766,19 +1011,32 @@
     nodes['audio-label'].textContent = sound.enabled ? '声音' : '静音';
   }
 
-  function render({ dealFrom, scoreShown, incomingDelay } = {}) {
+  function updateMusic(playingHand = false) {
+    if (!nodes.home.hidden) sound.scene('title');
+    else if (!nodes['market-host'].hidden) sound.scene(state.pack ? 'pack' : 'market');
+    else if ((state.phase === 'play' || state.phase === 'payout' || playingHand) && state.stage.blindType === 'boss') sound.scene('boss');
+    else sound.scene('table');
+  }
+
+  function soundDealtCard(index) {
+    sound.play('deal', index);
+  }
+
+  function render({ dealFrom, scoreShown, coinsShown, incomingDelay, awaitingScore } = {}) {
     handReorder.cancel();
     saleDrag.cancel();
+    clearFortuneSelection();
     if (state.phase !== 'shop') setMarketVisible(false);
-    updateLedger(scoreShown);
+    updateLedger(scoreShown, coinsShown);
     updateCrew();
     updateFortunes();
     updateHand();
-    updateTable();
+    updateTable({ awaitingScore });
     updateActions();
     updateSaleAvailability();
     updateAudio();
-    if (dealFrom) motion.deal(dealFrom, nodes.hand, nodes.deck, { incomingDelay });
+    updateMusic(resolving);
+    if (dealFrom) motion.deal(dealFrom, nodes.hand, nodes.deck, { incomingDelay, land: soundDealtCard });
   }
 
   function replayAnimation(node, css) {
@@ -795,19 +1053,44 @@
     cancelAnimationFrame(scoreFrame);
     if (!resolving) return;
     motion.cancel();
-    resolving = false;
-    clearScorePresentation();
-    updateDisplayedScore(state.score);
-    updateTable();
+    finishHandSettlement(false);
   }
 
   function clearScorePresentation() {
-    table.classList.remove('resolving');
+    table.classList.remove('resolving', 'scoring', 'paid-out');
     ledger.classList.remove('is-resolving');
     delete table.dataset.motionPhase;
+    delete table.dataset.buildHeat;
+    delete table.dataset.chainHeat;
+    delete table.dataset.chainLinks;
+    delete table.dataset.chainMultiplier;
     delete ledger.dataset.scoreLane;
+    delete nodes['score-beat'].dataset.priority;
+    delete nodes['score-beat'].dataset.tone;
     nodes['score-beat'].replaceChildren();
+    nodes['build-payoff'].hidden = true;
+    nodes['table-sparks'].replaceChildren();
+    nodes['table-sparks'].classList.remove('emphasis');
+    nodes['motion-labels'].replaceChildren();
     updateSaleAvailability();
+  }
+
+  function finishHandSettlement(animate) {
+    const beforeDeal = animate && state.pendingDraw ? motion.capture(nodes.hand) : undefined;
+    resolving = false;
+    cancelAnimationFrame(scoreFrame);
+    clearScorePresentation();
+    if (game.drawAfterPlay(state)) save();
+    render({ dealFrom: beforeDeal });
+  }
+
+  function triggeredEnhancements(step) {
+    if (step.status !== 'applied' || !enhancementBeats.has(step.kind)) return [];
+    const seals = step.kind === 'seal';
+    const style = seals ? 'seal' : step.source.split('.')[1];
+    return [...nodes['played-cards'].children].filter(card =>
+      !card.hasAttribute('data-non-scoring') && card.dataset.enhancementStyle === style &&
+      (seals || card.dataset.card === step.cardId));
   }
 
   function effectTargetFor(step) {
@@ -818,22 +1101,12 @@
       const id = step.source.split('.')[1];
       return [...nodes.crew.children].find(card => card.dataset.sellId === id);
     }
-    if (step.kind === 'seal') return nodes['played-cards'].querySelector('.card-seal')?.closest('.card');
-    if (coinBeats.has(step.kind)) return nodes.coins;
+    if (enhancementBeats.has(step.kind)) return triggeredEnhancements(step);
     if (step.kind.startsWith('set')) {
       const set = game.SETS[step.source.split('.')[1]];
-      return [...nodes.crew.children].find(card => set?.pieces.companion.includes(card.dataset.sellId));
+      return [...nodes.crew.children].filter(card => set?.pieces.companion.includes(card.dataset.sellId));
     }
-    if (step.kind === 'markBase' || step.kind.startsWith('finish')) {
-      const property = step.kind === 'markBase' ? 'mark' : 'finish';
-      const id = step.source.split('.')[1];
-      return [...nodes['played-cards'].children].find(card => {
-        const suit = game.SUITS[card.dataset.suit].label;
-        const rank = game.rankLabel(Number(card.dataset.rank));
-        return card.dataset[property] === id && step.label.startsWith(`${suit} ${rank} · `);
-      });
-    }
-    if (step.kind === 'stage' || step.kind === 'bell' || step.kind === 'stageTotal') return ticket;
+    if (step.kind === 'stage' || step.kind === 'bell' || step.kind === 'stageTotal' || step.kind === 'skipBonus') return ticket;
     return null;
   }
 
@@ -860,26 +1133,61 @@
       product.textContent = `= ${number.format(event.after)}`;
       replayAnimation(product, 'meter-tick');
     } else if (coinBeats.has(event.kind)) {
-      replayAnimation(nodes.coins, 'meter-tick');
+      updateCoins(event.after);
     }
   }
 
-  function floatPoints(anchor, points, kind) {
+  function floatPoints(anchor, points, kind, priority, tone) {
     if (!anchor || !points) return;
     const box = anchor.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const tag = element('span', 'motion-point', points);
     tag.dataset.kind = kind;
-    tag.style.left = `${Math.max(34, Math.min(document.documentElement.clientWidth - 34, box.left + box.width / 2))}px`;
-    const overCard = ['card','seal','markBase','finishBase','finishFactor','finishFinal'].includes(kind);
-    const y = overCard ? box.top + box.height * .62 : box.top > 44 ? box.top - 3 : box.bottom + 16;
-    tag.style.top = `${y}px`;
+    tag.dataset.priority = priority;
+    tag.dataset.tone = tone;
+    tag.style.left = `${Math.max(48, Math.min(document.documentElement.clientWidth - 48, box.left + box.width / 2))}px`;
+    const overCard = kind === 'card' || enhancementBeats.has(kind);
+    const y = overCard ? box.top + box.height * (priority === 'key' ? .32 : .81)
+      : anchor.classList.contains('crew-card') ? box.top + box.height * .62
+        : box.top > 44 ? box.top - 3 : box.bottom + 16;
+    tag.style.top = `${Math.max(16, Math.min(window.innerHeight - 12, y))}px`;
     tag.addEventListener('animationend', () => tag.remove(), { once: true });
     nodes['motion-labels'].append(tag);
   }
 
+  function growScoreChain(event) {
+    if (event.after <= event.before || coinBeats.has(event.kind) || ['companionGrowth', 'companionUtility'].includes(event.kind)) return;
+    const links = (Number(table.dataset.chainLinks) || 0) + 1;
+    const factor = event.operation === 'multiply' && event.before > 0 ? event.after / event.before : 1;
+    const multiplier = (Number(table.dataset.chainMultiplier) || 1) * factor;
+    const heat = multiplier >= 4 || links >= 4 ? 'surge' : multiplier >= 2 || links >= 2 ? 'hot' : 'warm';
+    table.dataset.chainLinks = String(links);
+    table.dataset.chainMultiplier = String(multiplier);
+    table.dataset.chainHeat = heat;
+  }
+
+  function showScoreBeat(event, anchor, suffix) {
+    const beat = nodes['score-beat'];
+    const key = event.source.startsWith('COMPANIONS.') || enhancementBeats.has(event.kind) ||
+      event.kind.startsWith('set') || event.kind === 'bell' || event.kind === 'skipBonus';
+    const tone = coinBeats.has(event.kind) ? 'coin' : event.kind === 'companionGrowth' ? 'growth'
+      : factorBeats.has(event.kind) || event.kind === 'multiply' ? 'factor' : 'points';
+    floatPoints(anchor, suffix, event.kind, key ? 'key' : 'brief', tone);
+    if (key) {
+      growScoreChain(event);
+      beat.dataset.priority = 'key';
+      beat.dataset.tone = tone;
+      beat.replaceChildren(element('span', '', event.label), element('strong', '', suffix));
+      replayAnimation(beat, 'beat-pop');
+    } else if (!beat.dataset.priority && beat.firstChild) {
+      beat.replaceChildren();
+    }
+  }
+
   function rollScore(before, after, delay = 0) {
     const start = performance.now() + delay;
+    const delta = after - before;
+    const duration = 182 + Math.max(0, Math.min(66, (Math.log10(Math.max(1, Math.abs(delta))) - 2) * 24));
     let started = false;
     const advance = now => {
       if (now < start) {
@@ -890,10 +1198,11 @@
         started = true;
         nodes.progress.setAttribute('aria-valuenow', String(Math.min(after, state.stage.target)));
         nodes['progress-fill'].style.width = `${Math.min(100, after * 100 / state.stage.target)}%`;
+        replayAnimation(nodes.score, 'pop');
       }
-      const fraction = Math.max(0, Math.min(1, (now - start) / 210));
+      const fraction = Math.max(0, Math.min(1, (now - start) / duration));
       const ease = 1 - (1 - fraction) ** 3;
-      displayScoreNumber(Math.round(before + (after - before) * ease));
+      displayScoreNumber(Math.round(before + delta * ease));
       if (fraction < 1) scoreFrame = requestAnimationFrame(advance);
     };
     cancelAnimationFrame(scoreFrame);
@@ -907,19 +1216,43 @@
     if (!heat) return;
     if (!reducedMotion.matches) void flame.offsetWidth;
     flame.dataset.heat = heat;
-    flameTimer = setTimeout(() => delete flame.dataset.heat, heat === 'clear' ? 3600 : 2400);
+    flameTimer = setTimeout(() => delete flame.dataset.heat, heat === 'clear' ? 2700 : 1850);
+  }
+
+  function cardImpact(card, index) {
+    const layer = nodes['table-sparks'];
+    const plane = layer.getBoundingClientRect();
+    const box = card.getBoundingClientRect();
+    if (!plane.width || !box.width || !box.height) return;
+
+    const mark = element('span', 'rail-impact');
+    mark.style.left = `${box.left + box.width * .5 - plane.left}px`;
+    mark.style.top = `${box.bottom - plane.top - 4}px`;
+    mark.style.setProperty('--impact-span', `${Math.min(58, Math.max(18, box.width * .83))}px`);
+    mark.dataset.side = index % 2 ? 'left' : 'right';
+    mark.append(element('i', 'rail-impact-dust'), element('i', 'rail-impact-dust'));
+    mark.addEventListener('animationend', event => {
+      if (event.target === mark && event.animationName === 'rail-contact') mark.remove();
+    });
+    layer.append(mark);
   }
 
   function presentOutcome() {
-    if (state.phase === 'shop') showMarket(!nodes.modal.open);
-    else if (state.phase !== 'play' && !nodes.modal.open && !deferredDialog) showModal(state.phase);
+    if (state.phase === 'payout') showModal('payout');
+    else if (state.phase === 'shop') showMarket(!nodes.modal.open);
+    else if (state.phase !== 'play') {
+      updateMusic();
+      if (!nodes.modal.open && !deferredDialog) showModal(state.phase);
+    }
   }
 
-  function tallyCue(kind) {
-    if (kind.startsWith('set')) return 'set';
-    if (coinBeats.has(kind)) return 'coin';
-    if (kind === 'multiply' || factorBeats.has(kind)) return 'factor';
-    return 'score';
+  function tallyCue(event) {
+    if (coinBeats.has(event.kind)) return 'coin';
+    if (event.kind === 'bell') return 'bell';
+    if (event.operation === 'multiply') return event.kind.startsWith('set') ? 'set' : 'factor';
+    if (event.kind.startsWith('companion') || event.kind.startsWith('set') ||
+        enhancementBeats.has(event.kind) || event.kind === 'card') return 'score';
+    return null;
   }
 
   function reducedTallyCue(trace) {
@@ -929,8 +1262,21 @@
     return applied.some(event => coinBeats.has(event.kind)) ? 'coin' : 'score';
   }
 
+  function buildPayoff(result) {
+    const applied = result.trace.filter(event => event.status === 'applied');
+    const multiplier = applied.filter(event => event.operation === 'multiply' && event.before > 0 && event.after > event.before)
+      .reduce((product, event) => product * (event.after / event.before), 1);
+    const companions = new Set(applied.filter(event => event.source.endsWith('.points') && event.source.startsWith('COMPANIONS.') && !coinBeats.has(event.kind))
+      .map(event => event.source.split('.')[1]));
+    if (multiplier === 1 && companions.size < 3) return null;
+    return {
+      heat: multiplier >= 4 ? 'burst' : 'combo',
+      label: multiplier > 1 ? `构筑倍率 ×${number.format(multiplier)}` : `${companions.size} 位伙伴联动`,
+    };
+  }
+
   function play() {
-    if (portrait.matches || handReorder.active() || saleDrag.active()) return;
+    if (portrait.matches || handSettling() || handReorder.active() || saleDrag.active()) return;
     if (state.phase !== 'play') {
       interruptSettlement();
       showModal(state.phase);
@@ -939,10 +1285,11 @@
     if (!selected.size) return;
     const from = motion.capture(nodes.hand);
     const previousScore = state.score;
+    const previousCoins = state.coins;
     const rule = game.ruleFor(state);
     interruptSettlement();
     setScoreFire();
-    const result = game.play(state, selectedForPlay());
+    const result = game.play(state, selectedForPlay(), { deferDraw: true, deferPayout: true });
     if (!result) return;
 
     selected.clear();
@@ -950,10 +1297,16 @@
     notice = '';
     save();
     const reduced = reducedMotion.matches;
-    const compactCue = reduced ? reducedTallyCue(result.trace) : null;
-    render({ dealFrom: from, scoreShown: reduced ? state.score : previousScore, incomingDelay: 275 });
+    const passed = state.phase === 'payout';
+    const great = result.score >= state.stage.target * .48;
+    const payoff = buildPayoff(result);
+    const scoreAccent = payoff?.heat === 'burst' || result.score >= state.stage.target * 1.35 ? 'burst'
+      : passed ? 'clear' : payoff ? 'charge' : null;
+    const compactCue = reduced && state.phase === 'play' && !scoreAccent ? reducedTallyCue(result.trace) : null;
+    let charged = false;
+    let cardTick = 0;
     resolving = true;
-    updateSaleAvailability();
+    render({ scoreShown: reduced ? state.score : previousScore, coinsShown: reduced ? state.coins : previousCoins, awaitingScore: !reduced });
     table.classList.toggle('resolving', !reduced);
     ledger.classList.toggle('is-resolving', !reduced);
     if (!reduced) {
@@ -963,81 +1316,106 @@
     }
     motion.settle({
       from, played: nodes['played-cards'], trace: result.trace, targets: effectTargetFor,
+      dwell: payoff?.heat === 'burst' ? 1050 : payoff ? 900 : undefined,
       land: index => sound.play('land', index),
+      impact: cardImpact,
       step: (event, index, anchor) => {
         if (event.kind === 'stageTotal') {
-          const passed = state.phase === 'shop' || state.phase === 'won';
-          const great = result.score >= state.stage.target * .48;
+          if (scoreAccent) sound.play(scoreAccent);
           if (passed || great) setScoreFire(passed ? 'clear' : 'great');
           if (!reduced) {
             table.dataset.motionPhase = 'banking';
             ledger.dataset.scoreLane = 'total';
-            const transferred = scoreBurst(result.score, passed || rule.cardCount === result.cards.length || great);
-            rollScore(event.before, event.after, transferred ? 155 : 0);
+            if (payoff) {
+              const panel = nodes['build-payoff'];
+              panel.replaceChildren(element('span', 'build-payoff-meta', payoff.label), element('strong', 'build-payoff-score', shortScore(result.score)));
+              panel.hidden = false;
+              table.dataset.buildHeat = payoff.heat;
+            }
+            const transferred = scoreBurst(result.score, Boolean(payoff) || passed || rule.cardCount === result.cards.length || great, Boolean(payoff));
+            rollScore(event.before, event.after, transferred ? 265 : 0);
             if (passed) replayAnimation(table, 'paid-out');
             replayAnimation(table, 'scoring');
-            replayAnimation(nodes.score, 'pop');
           }
           return;
         }
-        if (event.kind === 'bell') sound.play('bell', rule.step);
-        else if (!reduced) sound.play(tallyCue(event.kind), index);
-        else if (index === 0 && compactCue) sound.play(compactCue);
-        if (reduced) return;
+        if (reduced) {
+          if (!scoreAccent && event.kind === 'bell') sound.play('bell', rule.step);
+          else if (index === 0 && compactCue) sound.play(compactCue);
+          return;
+        }
+        if (!charged && scoreAccent === 'burst' && event.operation === 'multiply' && event.after > event.before) {
+          sound.play('charge');
+          charged = true;
+        } else {
+          const cue = tallyCue(event);
+          if (cue) sound.play(cue, cue === 'score' ? cardTick++ : cue === 'bell' ? rule.step : 0);
+        }
+        if (event.kind === 'card') anchor?.setAttribute('data-scored', '');
+        for (const card of triggeredEnhancements(event)) replayAnimation(card, 'enhancement-triggered');
+        if (event.kind === 'companionUtility' && event.unit === '张') {
+          const sealed = [...nodes['played-cards'].children].find(card => card.dataset.card === event.cardId);
+          showNewSeal(sealed, true);
+        }
         table.dataset.motionPhase = 'tally';
         const jump = event.after - event.before;
-        const suffix = event.kind === 'multiply' ? `×${number.format(result.factor)}`
+        const suffix = event.kind === 'companionUtility' ? (event.unit === '张' ? '加盖灯印' : '换牌 +1')
+          : event.kind === 'companionGrowth' ? `成长 ${signedScore(jump)}`
+          : event.kind === 'multiply' ? `×${number.format(result.factor)}`
           : event.operation === 'multiply' ? `×${number.format(event.after / event.before)}`
-          : jump ? `${jump > 0 ? '+' : '−'}${number.format(Math.abs(jump))}${coinBeats.has(event.kind) ? ' 金' : ''}` : '';
+          : jump ? `${signedScore(jump)}${coinBeats.has(event.kind) ? ' 金' : ''}` : '';
         updateScoreMeter(event);
-        floatPoints(anchor, suffix, event.kind);
-        nodes['score-beat'].replaceChildren(element('span', '', event.label), element('strong', '', suffix));
-        replayAnimation(nodes['score-beat'], 'beat-pop');
+        showScoreBeat(event, anchor, suffix);
       },
       done: () => {
-        resolving = false;
-        cancelAnimationFrame(scoreFrame);
-        clearScorePresentation();
-        updateDisplayedScore(state.score);
-        updateTable();
-        sound.play(state.phase === 'lost' ? 'loss' : state.phase !== 'play' ? 'clear' : 'finish');
+        finishHandSettlement(true);
+        if (state.phase === 'lost') sound.play('loss');
+        else if (!scoreAccent && !reduced) sound.play('finish');
         presentOutcome();
       },
     });
   }
 
-  function scoreBurst(score, emphasis) {
+  function scoreBurst(score, emphasis, hasPayoff) {
     const sparks = nodes['table-sparks'];
-    const float = element('span', 'score-float', `+${number.format(score)}`);
-    const directions = [[-83, -30], [-52, -49], [-24, -38], [21, -48], [50, -41], [79, -25]];
-    const marks = (emphasis ? directions : directions.slice(2, 4)).map(([x, y], index) => {
-      const spark = element('i', 'spark', index % 2 ? '·' : '✧');
-      spark.style.setProperty('--dx', `${x}px`);
-      spark.style.setProperty('--dy', `${y}px`);
+    const float = element('span', 'score-float', hasPayoff ? '' : `+${shortScore(score)}`);
+    const origin = nodes['played-cards'].getBoundingClientRect();
+    const plane = sparks.getBoundingClientRect();
+    const tally = nodes.score.getBoundingClientRect();
+    const x = origin.width ? origin.left + origin.width / 2 : plane.left + plane.width / 2;
+    const y = origin.height ? origin.top + origin.height * .39 : plane.top + plane.height * .46;
+    const reach = Math.max(.42, Math.min(1, plane.width / 440, plane.height / 210));
+    const directions = [[-104, -26], [-88, 17], [-69, -44], [-42, 29], [-26, -32], [24, -40], [43, 25], [65, -39], [86, 17], [106, -22]];
+    const spread = emphasis && reach > .7 ? directions : emphasis ? directions.filter((_, index) => index % 2 === 0) : directions.slice(4, 6);
+    const marks = spread.map(([dx, dy], index) => {
+      const spark = element('i', 'spark rail-spark');
+      spark.style.left = `${x - plane.left}px`;
+      spark.style.top = `${y - plane.top}px`;
+      spark.style.setProperty('--dx', `${dx * reach}px`);
+      spark.style.setProperty('--dy', `${dy * reach}px`);
+      spark.style.setProperty('--spark-angle', `${Math.atan2(dy, dx)}rad`);
+      spark.style.setProperty('--spark-delay', `${index % 4 * 24}ms`);
       return spark;
     });
     sparks.classList.toggle('emphasis', emphasis);
-    const origin = nodes['played-cards'].getBoundingClientRect();
-    const tally = nodes.score.getBoundingClientRect();
+    sparks.replaceChildren(...marks);
     if (!origin.width || !tally.width || tally.top < 0 || tally.bottom > window.innerHeight) {
-      sparks.replaceChildren(float, ...marks);
+      if (!hasPayoff) sparks.append(float);
       return false;
     }
-    const x = origin.left + origin.width / 2;
-    const y = origin.top + origin.height * .24;
     float.classList.add('score-transfer');
+    if (hasPayoff) float.classList.add('score-charge');
     float.style.left = `${x}px`;
     float.style.top = `${y}px`;
     float.style.setProperty('--score-travel-x', `${tally.left + tally.width / 2 - x}px`);
     float.style.setProperty('--score-travel-y', `${tally.top + tally.height / 2 - y}px`);
     float.addEventListener('animationend', () => float.remove(), { once: true });
     nodes['motion-labels'].append(float);
-    sparks.replaceChildren(...marks);
     return true;
   }
 
   function discard() {
-    if (portrait.matches || handReorder.active() || saleDrag.active()) return;
+    if (portrait.matches || handSettling() || handReorder.active() || saleDrag.active()) return;
     const count = selected.size;
     const from = motion.capture(nodes.hand);
     const traceLength = state.pendingTrace.length;
@@ -1054,7 +1432,7 @@
   }
 
   function sort(mode) {
-    if (state.phase !== 'play' || (sorting === mode && !state.handOrder.length)) return;
+    if (state.phase !== 'play' || handSettling() || (sorting === mode && !state.handOrder.length)) return;
     handReorder.cancel();
     const from = motion.capture(nodes.hand);
     game.setHandOrder(state, []);
@@ -1068,6 +1446,7 @@
   }
 
   function moveHandCard(source, position, staged = false) {
+    if (handSettling()) return false;
     const hand = orderedHand();
     const fromIndex = hand.findIndex(card => card.id === source.dataset.card);
     if (fromIndex < 0 || position === fromIndex || position < 0 || position >= hand.length) return false;
@@ -1152,14 +1531,14 @@
     const rows = element('tbody', '');
     for (const type of game.HANDS) {
       const row = element('tr', '');
-      const level = state.planetLevels[type.id] || 0;
+      const upgrades = state.planetLevels[type.id] || 0;
       const planet = planetForHand.get(type.id);
-      const base = type.base + (state.upgrades[type.id] || 0) * 8 + level * (planet?.base || 0);
-      const factor = type.factor + level * (planet?.factor || 0);
+      const base = type.base + (state.upgrades[type.id] || 0) * 8 + upgrades * (planet?.base || 0);
+      const factor = type.factor + upgrades * (planet?.factor || 0);
       const name = element('th', '', type.name);
       name.scope = 'row';
       row.append(name);
-      for (const value of [level || '—', base, `×${number.format(factor)}`, type.description]) row.append(element('td', '', value));
+      for (const value of [upgrades + 1, base, `×${number.format(factor)}`, type.description]) row.append(element('td', '', value));
       rows.append(row);
     }
     sheet.append(header, rows);
@@ -1167,19 +1546,20 @@
     const topics = element('div', 'help-topics');
     for (const [title, notes, extra] of [
       ['计分与牌型', [
-        '把牌型底分、牌点和额外底分相加，乘以整数倍率，再加结算分。J、Q、K、A 分别是 11、12、13、14 点。',
+        '把牌型底分、牌点和额外底分相加，乘以整数倍率，再加结算分。J、Q、K 各值 10 点，A 值 11 点。',
+        '只有组成牌型的牌计入牌点，并触发自身的灯印、牌纹和工艺。高牌只计最高的一张。',
         '倍率 +2 会把当前倍率加 2。倍率 ×2 会让当前倍率翻倍。',
         '横拖手牌或伙伴牌时，相邻卡牌会让位。手牌和伙伴各自从左到右结算。也可以聚焦卡牌，再按 Shift + 左或右方向键移动。',
       ], sheet],
       ['车程与夜市', [
         '夜行列车主线有八段车程。每段依次停靠小站台、大站台和终点站。完成主线后可继续无尽，本站规则可在站票上查看。',
-        '小站台和大站台可以跳过。跳过本站会放弃该站奖励和逛夜市的机会。终点站须达标才能进入下一段车程。',
-        '在站台达标可赚金币，夜行列车还会结算利息。夜市可刷新商品、开匣三选一，或购买通行证。',
-        '拖商品到购买区，拖持有卡到出售区。开匣后，把想要的牌拖到领取区。点卡面可查看效果。',
+        '跳过小站台或大站台可领取车票奖励，并放弃本站达标奖励和夜市。终点站须达标才能继续。',
+        `夜行列车达标时，每剩一次出牌可多得 1 金币。每存 ${game.INTEREST_STEP} 金币赚取 1 金币利息，基础利息上限 ${game.MAX_INTEREST}。`,
+        '牌包三选一，领一张扑克牌进牌组。机务票包三选一，领一张机务票进消耗栏，满格时可替换。',
       ]],
       ['消耗牌与套装', [
-        '占卜牌和星历牌都只能用一次。占卜牌按效果拖到使用区、手牌或牌组，星历牌拖到使用区，提升本局对应牌型的底分和倍率。',
-        '每位伙伴都能单独生效。招募指定的两位搭档可以触发额外联动，搭档可在图鉴查看。',
+        '机务票和星历共用消耗栏。机务票可以改造牌组，星历提升牌型等级。需要选牌时，直接拖到目标牌上。',
+        '凑齐套装伙伴可解锁联动。有些套装凑到三人后，还能在满足条件时将倍率翻倍。',
       ]],
     ]) {
       const section = element('details', 'help-topic');
@@ -1189,6 +1569,13 @@
       section.append(element('summary', '', title), content);
       topics.append(section);
     }
+    const terms = element('details', 'help-topic');
+    const definitions = element('dl', 'help-topic-body card-glossary');
+    for (const [label, definition] of cardTerms.glossary) {
+      definitions.append(element('dt', '', label), element('dd', '', definition));
+    }
+    terms.append(element('summary', '', '卡牌术语'), definitions);
+    topics.append(terms);
     nodes['modal-content'].append(steps, topics);
   }
 
@@ -1219,14 +1606,16 @@
     if (state.passes.length) nodes['modal-content'].append(marketPasses());
   }
 
-  const marketKinds = { companion: '伙伴', fortune: '占卜牌', planet: '星历牌', pack: '三选一', pass: '通行证' };
   const marketCategories = [
     [
       ['companions', '伙伴', ['companion']],
       ['consumables', '消耗牌', ['fortune', 'planet']],
     ],
     [
-      ['packs', '牌包与通行证', ['pack', 'pass']],
+      ['playing-packs', '牌包', ['pack'], item => item.pool === 'playing', '普通包'],
+      ['workshop-packs', '机务票包', ['pack'], item => item.pool === 'fortune', '机务包'],
+      ['legacy-packs', '卡包', ['pack'], item => item.pool === 'planet' || item.pool === 'mixed'],
+      ['passes', '通行证', ['pass']],
     ],
   ];
 
@@ -1235,13 +1624,8 @@
     return catalogs[offer.kind]?.[offer.id] || game.fortuneCard(offer.id) || offer;
   }
 
-  function marketArt(offer) {
-    const artwork = art.forEntry(offer.kind, marketEntry(offer));
-    const visual = art.isProp(artwork) ? 'offer-art illustrated-art prop-art' : 'offer-art illustrated-art';
-    return image(artwork, visual, '', '✦');
-  }
-
   function setMarketVisible(visible) {
+    if (!visible) hideMarketOfferTip();
     nodes['market-host'].hidden = !visible;
     table.hidden = visible;
     nodes['hand-zone'].hidden = visible;
@@ -1251,8 +1635,11 @@
   function showMarket(focus = true) {
     purchaseDrag.cancel();
     hideEffectTip();
+    hideMarketOfferTip();
     const entering = nodes['market-host'].hidden;
     const content = nodes['market-content'];
+    const opening = content.querySelector('.market-pack[data-pack-opening]');
+    if (opening) globalThis.BurrowPackMotion?.cancel(opening);
     const guideKey = 'rabbit-cards-market-purchase-guide-v1';
     const learned = read(guideKey) === true;
     const purchased = state.offers.some(offer => offer.sold);
@@ -1263,6 +1650,7 @@
     if (content.querySelector('#market-buy-guide')) title.setAttribute('aria-describedby', 'market-buy-guide');
     else title.removeAttribute('aria-describedby');
     setMarketVisible(true);
+    updateMusic();
     if (entering) nodes['market-host'].scrollTop = marketScroll = 0;
     updateSaleAvailability();
     nodes['market-mode'].hidden = !state.endless;
@@ -1272,13 +1660,17 @@
   function marketRow(css, categories, offers) {
     const row = element('div', css);
     const columns = [];
-    for (const [id, name, kinds] of categories) {
-      const matching = offers.filter(offer => kinds.includes(offer.kind));
+    for (const [id, name, kinds, filter, compactName] of categories) {
+      const matching = offers.filter(offer => kinds.includes(offer.kind) && (!filter || filter(marketEntry(offer))));
       if (!matching.length) continue;
       const group = element('section', 'market-category');
       group.dataset.marketCategory = id;
       group.style.setProperty('--market-category-size', matching.length);
-      const title = element('h3', 'market-category-title', name);
+      const title = element('h3', 'market-category-title');
+      if (compactName) {
+        title.setAttribute('aria-label', name);
+        title.append(element('span', 'market-category-full', name), element('span', 'market-category-compact', compactName));
+      } else title.textContent = name;
       title.id = `market-category-${id}`;
       group.setAttribute('aria-labelledby', title.id);
       const cards = element('div', 'market-category-cards');
@@ -1298,13 +1690,16 @@
     }
     const actions = element('div', 'modal-actions shop-actions');
     const offers = state.offers.filter(offer => !offer.sold);
-    if (showGuide && offers.some(offer => !marketBlockReason(offer))) {
-      const guide = element('p', 'market-buy-guide', '拖动商品购买');
+    const firstMarket = tips.market(state);
+    if ((firstMarket && !state.shopRerolls && !state.offers.some(offer => offer.sold)) ||
+      (showGuide && offers.some(offer => !marketBlockReason(offer)))) {
+      const guide = element('p', 'market-buy-guide', firstMarket || '拖动商品购买');
       guide.id = 'market-buy-guide';
-      actions.append(guide);
+      content.append(guide);
     }
     const cost = game.rerollCost(state);
-    const reroll = button('button-secondary', cost === null ? '刷新' : `刷新 ${cost} 金`, () => {
+    const label = cost === null ? '刷新' : cost === 0 ? '免费刷新' : `刷新 ${cost} 金`;
+    const reroll = button('button-secondary', '', () => {
       purchaseDrag.cancel();
       if (!game.rerollShop(state)) return;
       sound.play('reroll');
@@ -1314,9 +1709,19 @@
       (content.querySelector('#market-reroll:not(:disabled)') || content.querySelector('.shop-actions .button-primary'))?.focus({ preventScroll: true });
     });
     reroll.id = 'market-reroll';
+    reroll.setAttribute('aria-label', label);
+    reroll.append(element('span', 'market-reroll-label', cost === 0 ? '免费刷新' : '刷新'));
+    if (cost > 0) {
+      const fee = element('span', 'market-reroll-cost', number.format(cost));
+      fee.setAttribute('aria-hidden', 'true');
+      reroll.append(fee);
+    }
     reroll.disabled = cost === null || state.coins < cost;
     if (cost === null) reroll.title = '当前无法刷新';
     else if (reroll.disabled) reroll.title = '金币不足';
+    else if (cost > 0 && !state.shopRerolls && state.companions.some(id => game.COMPANIONS[id].special === 'firstRerollDiscount')) {
+      reroll.title = '清账员已抵扣本次刷新费用';
+    }
     actions.append(reroll);
     actions.append(button('button-primary', '选下一站', () => {
       if (!game.leaveShop(state)) return;
@@ -1329,32 +1734,206 @@
     const shelf = element('div', 'market-shelf');
     const stock = marketRow('market-stock', marketCategories[0], offers);
     const extras = marketRow('market-extras', marketCategories[1], offers);
+    shelf.classList.toggle('has-two-pack-kinds', extras.querySelectorAll('[data-market-category$="-packs"]').length > 1);
     for (const row of [stock, extras]) if (row.childElementCount) shelf.append(row);
     if (!shelf.childElementCount) shelf.append(paragraph('货架已空'));
-    content.append(actions, shelf);
+    content.append(shelf, actions);
   }
 
-  function marketBlockReason(offer) {
-    const limit = purchaseLimit(offer.kind);
+  const packKinds = { playing: '牌包', fortune: '机务票包', planet: '星历牌包', mixed: '混合牌包' };
+  const replacePackGuide = '拖到卡袋格替换，原牌会弃掉。';
+  const deckPackGuide = '拖一张到领取区，加入本局牌组。';
+
+  function packReplacesSlot(id) {
+    return game.PACKS[id]?.pool === 'fortune' && state.fortunes.length === game.MAX_FORTUNES;
+  }
+
+  function marketBlockReason(offer, price = game.offerPrice(state, offer.id)) {
+    const limit = purchaseLimit(offer);
     if (limit) return limit;
-    if (state.coins < offer.price) return '金币不足';
+    if (state.coins < price) return '金币不足';
     if (game.canBuy(state, offer.id)) return '';
     if (offer.kind === 'planet') return '对应牌型已满级';
     if (offer.kind === 'pack') return '牌包可选牌不足';
     return '当前无法购买';
   }
 
+  let marketOfferTip;
+  let marketOfferSource;
+
+  function hideMarketOfferTip() {
+    if (!marketOfferSource) return;
+    marketOfferSource.removeAttribute('aria-describedby');
+    marketOfferSource.setAttribute('aria-pressed', 'false');
+    delete marketOfferSource.dataset.marketInspected;
+    marketOfferSource = null;
+    marketOfferTip.hidden = true;
+    delete marketOfferTip.dataset.pinned;
+    delete marketOfferTip.dataset.scrollable;
+    delete marketOfferTip.dataset.offerId;
+  }
+
+  function positionMarketOfferTip() {
+    if (!marketOfferSource) return;
+    const host = nodes['market-host'];
+    const shelf = marketOfferSource.closest('.market-shelf');
+    const anchor = marketOfferSource.getBoundingClientRect();
+    const viewport = host.getBoundingClientRect();
+    if (!shelf || !marketOfferSource.isConnected || host.hidden || nodes.modal.open || portrait.matches ||
+        !anchor.width || anchor.bottom <= viewport.top || anchor.top >= viewport.bottom) {
+      hideMarketOfferTip();
+      return;
+    }
+    const bottom = Math.max(viewport.top, shelf.getBoundingClientRect().top) - 8;
+    const headerBottom = gameSurfaces[0].getBoundingClientRect().bottom + 5;
+    const available = bottom - (bottom - headerBottom >= 80 ? headerBottom : 8);
+    if (available <= 0) return hideMarketOfferTip();
+    const frame = document.body.getBoundingClientRect();
+    const leftEdge = Math.max(frame.left + 8, viewport.left + 6);
+    const rightEdge = Math.min(frame.right - 8, viewport.right - 6);
+    const center = anchor.left + anchor.width / 2;
+    marketOfferTip.style.setProperty('--market-offer-height', `${available}px`);
+    marketOfferTip.style.setProperty('--market-offer-width', `${rightEdge - leftEdge}px`);
+    const box = marketOfferTip.getBoundingClientRect();
+    const offset = box.left - (Number.parseFloat(marketOfferTip.style.left) || 0);
+    const left = Math.max(leftEdge, Math.min(center - box.width / 2, rightEdge - box.width));
+    marketOfferTip.style.left = `${left - offset}px`;
+    marketOfferTip.style.bottom = `${window.innerHeight - bottom}px`;
+    marketOfferTip.style.setProperty('--market-offer-pointer', `${Math.max(9, Math.min(center - left, box.width - 9))}px`);
+    const body = marketOfferTip.firstElementChild;
+    const scrollable = marketOfferTip.hasAttribute('data-pinned') && body.scrollHeight > body.clientHeight + 1;
+    marketOfferTip.toggleAttribute('data-scrollable', scrollable);
+    if (scrollable) body.tabIndex = 0;
+    else body.removeAttribute('tabindex');
+  }
+
+  function marketTipNode() {
+    if (marketOfferTip) return marketOfferTip;
+    const tip = element('aside', 'market-offer-tip');
+    tip.id = 'market-offer-tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.hidden = true;
+    document.body.append(tip);
+    function closeOutside(event) {
+      if (marketOfferSource && !marketOfferSource.contains(event.target) && !tip.contains(event.target)) hideMarketOfferTip();
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('pointermove', () => { if (marketOfferSource && effectTarget) hideMarketOfferTip(); });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !marketOfferSource) return;
+      hideMarketOfferTip();
+      event.preventDefault();
+      event.stopPropagation();
+    }, { capture: true });
+    nodes['market-host'].addEventListener('scroll', positionMarketOfferTip, { passive: true });
+    window.addEventListener('resize', positionMarketOfferTip);
+    document.addEventListener('burrowlanguagechange', positionMarketOfferTip);
+    marketOfferTip = tip;
+    return tip;
+  }
+
+  function marketRecommendationReason(item, recommendation) {
+    if (recommendation === 'duo') {
+      const set = game.setLinks('companion', item.id).find(group => {
+        const count = game.setProgress(state, group.id).pieces;
+        return group.tiers.some(tier => tier.pieces === count + 1);
+      });
+      if (set) return `可组成${set.name}`;
+    } else if (recommendation === 'archetype') {
+      const searchPartner = game.searchPartnerFor(state, item);
+      if (searchPartner) return `搭配${searchPartner.name}，找到的牌计分时可额外成长。`;
+      const family = companionFamilies.get(item.family);
+      if (family) return `适合流派 · ${family.name}`;
+    }
+    return companionRecommendationText[recommendation];
+  }
+
+  function marketOfferEconomy(offer, price) {
+    const estimate = element('dl', 'market-offer-economy');
+    const balance = state.coins - price;
+    const interest = game.projectedInterest(state, balance, offer.id);
+    for (const [key, label, value] of [['wallet', '购买后余额', balance], ['interest', '预计利息', interest]]) {
+      if (value === null) continue;
+      const stat = element('div');
+      stat.dataset.marketStat = key;
+      stat.append(element('dt', '', label), element('dd', '', number.format(value)));
+      estimate.append(stat);
+    }
+    return estimate;
+  }
+
+  function bindMarketOfferTip(control, offer, item) {
+    function show(pin = false) {
+      if (nodes.modal.open || purchaseDrag.active() || saleDrag.active() ||
+          (!pin && marketOfferTip?.hasAttribute('data-pinned'))) return;
+      hideEffectTip();
+      hideMarketOfferTip();
+      const tip = marketTipNode();
+      const body = element('div', 'market-offer-body');
+      body.append(element('strong', 'market-offer-name', offer.name),
+        i18n.effect(element('p', 'market-offer-effect'), offer.description));
+      const recommendation = marketRecommendationReason(item, control.dataset.recommendation);
+      if (recommendation) body.append(element('p', 'market-offer-reason', recommendation));
+      if (control.dataset.effectNote) body.append(element('p', 'market-offer-note', control.dataset.effectNote));
+      const price = game.offerPrice(state, offer.id);
+      if (!marketBlockReason(offer, price)) body.append(marketOfferEconomy(offer, price));
+      tip.replaceChildren(body);
+      marketOfferSource = control;
+      tip.dataset.offerId = offer.id;
+      tip.toggleAttribute('data-pinned', pin);
+      control.setAttribute('aria-describedby', tip.id);
+      control.setAttribute('aria-pressed', String(pin));
+      control.toggleAttribute('data-market-inspected', pin);
+      tip.hidden = false;
+      positionMarketOfferTip();
+    }
+    const leave = () => {
+      if (marketOfferSource === control && !marketOfferTip.hasAttribute('data-pinned')) hideMarketOfferTip();
+    };
+    control.setAttribute('aria-pressed', 'false');
+    control.addEventListener('pointermove', event => { if (event.pointerType !== 'touch' && marketOfferSource !== control) show(); });
+    control.addEventListener('pointerleave', leave);
+    control.addEventListener('focus', () => {
+      if (!control.matches(':focus-visible') || marketOfferSource === control) return;
+      hideMarketOfferTip();
+      show();
+    });
+    control.addEventListener('blur', leave);
+    control.addEventListener('click', event => {
+      if (control.hasAttribute('data-market-inspected')) hideMarketOfferTip();
+      else {
+        show(true);
+        if (event.detail === 0 && marketOfferSource === control) {
+          marketOfferTip.querySelector('[tabindex]')?.focus({ preventScroll: true });
+        }
+      }
+    });
+  }
+
   function shopCard(offer) {
     const face = button('market-card', '');
-    const price = `${offer.price} 金`;
-    const blocked = marketBlockReason(offer);
+    const amount = game.offerPrice(state, offer.id);
+    const price = `${amount} 金`;
+    const blocked = marketBlockReason(offer, amount);
     face.dataset.buyId = offer.id;
     face.toggleAttribute('data-unaffordable', Boolean(blocked));
     if (blocked) face.dataset.effectNote = blocked;
+    else if (amount < offer.price) face.dataset.effectNote = `招募券抵扣 ${offer.price - amount} 金币。`;
+    else if (offer.kind === 'pack' && packReplacesSlot(offer.id)) {
+      face.dataset.effectNote = '卡袋已满，购买后可替换一张持有牌。';
+    }
     face.setAttribute('aria-label', `${offer.name}，${price}`);
-    face.append(marketArt(offer), element('span', 'market-price', price));
-    const companion = offer.kind === 'companion' ? { id: offer.id, prospective: !blocked } : null;
-    setEffectTip(face, `${offer.name} · ${marketKinds[offer.kind]}`, offer.description, true, game.setLinks(offer.kind, offer.id), companion);
+    const recommendation = game.companionRecommendation(state, offer);
+    if (recommendation) {
+      face.dataset.recommendation = recommendation;
+      face.setAttribute('aria-description', companionRecommendationText[recommendation]);
+    }
+    const item = marketEntry(offer);
+    const priceBadge = element('span', 'market-price', number.format(amount));
+    priceBadge.setAttribute('aria-hidden', 'true');
+    face.append(propCards.front(offer.kind, item, { className: 'market-prop-face' }), priceBadge);
+    bindMarketOfferTip(face, offer, item);
     return face;
   }
 
@@ -1362,30 +1941,65 @@
     if (portrait.matches || nodes.modal.open || nodes['market-host'].hidden || state.phase !== 'shop' || saleDrag.active()) return null;
     if (state.pack) {
       const id = source.dataset.packChoice;
-      return state.pack.choices.includes(id) ? { id, pack: state.pack, run: state, source } : null;
+      if (source.closest('[data-pack-opening]') || !state.pack.choices.includes(id)) return null;
+      return { id, pack: state.pack, run: state, source };
     }
     const offer = state.offers.find(entry => entry.id === source.dataset.buyId);
     if (!offer || offer.sold || marketBlockReason(offer)) return null;
-    return { id: offer.id, name: offer.name, price: offer.price, priceText: `${offer.price} 金`, offer, run: state, source };
+    const price = game.offerPrice(state, offer.id);
+    return { id: offer.id, name: offer.name, price, priceText: `${price} 金`, offer, run: state, source };
   }
 
   function showMarketDrop(action) {
     hideEffectTip();
-    if (action.pack) return useZone('拖到这里领取');
+    hideMarketOfferTip();
+    if (action.pack) {
+      if (!packReplacesSlot(action.pack.id)) return useZone('拖到这里领取');
+      const slots = nodes['fortune-slots'];
+      slots.dataset.packDropActive = '';
+      return {
+        targetAt(x, y) {
+          if (state !== action.run || state.pack !== action.pack) return null;
+          const target = document.elementFromPoint(x, y)?.closest('.fortune-slot[data-oracle]');
+          return target?.parentElement === slots ? target : null;
+        },
+        close() { delete slots.dataset.packDropActive; },
+      };
+    }
     nodes['purchase-price'].textContent = action.priceText;
     return zoneDrop(nodes['purchase-zone'], () => state === action.run && game.canBuy(state, action.id));
   }
 
   function commitPurchase({ id, name, price, offer, pack, run, source }, target) {
     if (portrait.matches || state !== run || !source.isConnected) return false;
-    if (pack) return state.pack === pack && target === nodes['use-zone'] && finishPack(id);
-    if (!state.offers.includes(offer) || target !== nodes['purchase-zone'] || !game.canBuy(state, id)) return false;
+    if (pack) {
+      if (state.pack !== pack) return false;
+      if (target === nodes['use-zone']) return finishPack(id);
+      if (!packReplacesSlot(pack.id) || target?.parentElement !== nodes['fortune-slots']) return false;
+      const slot = Number(target.dataset.slot);
+      return Boolean(target.dataset.oracle && target.dataset.oracle === state.fortunes[slot]) && finishPack(id, slot);
+    }
+    if (!state.offers.includes(offer) || target !== nodes['purchase-zone'] || price !== game.offerPrice(state, id) || !game.canBuy(state, id)) return false;
     if (!game.buy(state, id)) return false;
-    sound.play(offer.kind === 'pack' ? 'pack' : 'buy');
+    if (offer.kind !== 'pack') sound.play('buy');
     save();
     render();
     showMarket();
-    replayAnimation(nodes.coins, 'meter-tick');
+    if (offer.kind === 'pack') {
+      const shelf = nodes['market-content'].querySelector('.market-pack');
+      const packMotion = globalThis.BurrowPackMotion;
+      if (shelf && packMotion && !reducedMotion.matches) {
+        const item = marketEntry(offer);
+        const kind = item.pool === 'fortune' ? 'workshop' : 'playing';
+        const asset = art.forEntry('pack', item);
+        packMotion.reveal(shelf, {
+          kind,
+          caseArt: asset && `assets/${asset}.webp`,
+          onLatch: () => sound.play('pack'),
+          onCard: index => sound.play('land', index),
+        });
+      } else sound.play('pack');
+    }
     nodes['purchase-status'].textContent = `已购买${name}，花费 ${price} 金币`;
     return true;
   }
@@ -1397,18 +2011,21 @@
       const pass = game.PASSES[id];
       const tile = button('utility market-pass-chip', '');
       tile.dataset.pass = id;
-      setEffectTip(tile, pass.name, pass.description, true);
-      tile.append(image(art.forEntry('pass', pass), '', '', '✧'), element('span', '', pass.name));
+      setEffectTip(tile, pass.name, pass.description, true, [], null, { kind: 'pass', item: pass });
+      tile.append(propCards.front('pass', pass, { className: 'market-pass-card' }), element('span', '', pass.name));
       shelf.append(tile);
     }
     return shelf;
   }
 
-  function purchaseLimit(kind) {
+  function purchaseLimit({ id, kind }) {
     const challenge = game.CHALLENGES[state.challengeId];
     if (kind === 'companion' && challenge?.banCompanions) return '挑战禁用';
     if (kind === 'companion' && state.companions.length >= game.MAX_COMPANIONS) return '同行已满';
-    if (['fortune','planet','pack'].includes(kind) && state.fortunes.length >= game.MAX_FORTUNES) return '卡袋已满';
+    const pool = kind === 'pack' ? game.PACKS[id]?.pool : null;
+    if (pool === 'playing' && state.deck.length >= game.MAX_DECK_SIZE) return '牌组已满';
+    if (state.fortunes.length >= game.MAX_FORTUNES &&
+        (kind === 'fortune' || kind === 'planet' || pool === 'planet' || pool === 'mixed')) return '卡袋已满';
     return '';
   }
 
@@ -1418,7 +2035,6 @@
     selected.clear();
     shownLast = false;
     notice = '';
-    sound.play('deal');
     save();
     closeModal();
     render({ dealFrom: new Map() });
@@ -1433,7 +2049,7 @@
     sound.play('click');
     save();
     render();
-    showModal('route');
+    showModal('route', stage.skipReward);
   }
 
   function closeBlindRule() {
@@ -1445,7 +2061,96 @@
     return current;
   }
 
-  function blindRouteView() {
+  function skipRewardTiming(reward) {
+    if (reward.timing) return reward.timing;
+    if (reward.kind === 'base') return 'first-hand';
+    return ['hand', 'redraw'].includes(reward.kind) ? 'station' : 'immediate';
+  }
+
+  function rewardCaption(reward, css, text = reward.short) {
+    const label = element('span', css, text);
+    label.dataset.reward = reward.kind;
+    label.dataset.rewardTiming = skipRewardTiming(reward);
+    label.title = `${reward.name}\n${reward.detail}`;
+    return label;
+  }
+
+  function blindTerminalRule(stage, note) {
+    if (stage.blindType !== 'boss' || !stage.ruleLabel) return null;
+    const control = button('blind-select-rule', '规则', () => {
+      if (closeBlindRule() === control) return;
+      note.replaceChildren(element('strong', '', stage.name), paragraph(stage.ruleLabel));
+      note.hidden = false;
+      control.setAttribute('aria-expanded', 'true');
+      note.scrollIntoView({ block: 'nearest' });
+    });
+    control.dataset.routeRule = stage.id;
+    control.setAttribute('aria-label', `查看${stage.name}规则`);
+    control.setAttribute('aria-controls', note.id);
+    control.setAttribute('aria-expanded', 'false');
+    return control;
+  }
+
+  function blindStopTarget(stage) {
+    const target = element('div', 'blind-select-target');
+    target.title = `目标 ${number.format(stage.target)} 分`;
+    target.append(element('span', '', '目标分'), element('strong', '', shortScore(stage.target)));
+    return target;
+  }
+
+  function blindStopCard(stage, note) {
+    const open = stage.status === 'open';
+    const status = { upcoming: '待进站', cleared: '已达标', skipped: '已跳过' };
+    const card = element('article', 'blind-select-card');
+    card.dataset.blindType = stage.blindType;
+    card.dataset.status = stage.status;
+    const body = element('div', 'blind-select-content');
+    const label = element('div', 'blind-select-label');
+    label.append(element('span', 'blind-select-kind', stationNames[stage.blindType]));
+    const title = element('h3', '', stage.name);
+    title.title = stage.name;
+    body.append(label, title);
+    const rule = blindTerminalRule(stage, note);
+
+    const scene = `scene-${stage.scene || stage.id}`;
+    const stats = element('div', 'blind-select-stats');
+    const payout = element('div', 'blind-select-payout');
+    payout.append(element('span', '', '达标奖励'), element('strong', '', `+${number.format(stage.reward)} 金`));
+    stats.append(blindStopTarget(stage), payout);
+    body.append(stats);
+    const actions = element('div', 'blind-select-actions');
+    if (open) {
+      const enter = button('blind-select-enter', '进站', () => enterRouteStage(stage));
+      enter.setAttribute('aria-label', `进入${stage.name}，目标 ${number.format(stage.target)} 分`);
+      actions.append(enter);
+    } else {
+      actions.append(element('span', 'blind-select-state', status[stage.status]));
+    }
+
+    if (stage.canSkip) {
+      const skip = button('blind-select-skip', '跳过', () => skipRouteStage(stage));
+      const { name, detail } = stage.skipReward;
+      const offer = element('div', 'blind-select-offer');
+      const perk = rewardCaption(stage.skipReward, 'blind-select-perk');
+      const cost = element('p', 'blind-select-skip-cost', '放弃奖励与夜市');
+      perk.id = `blind-reward-${stage.id}`;
+      cost.id = `blind-cost-${stage.id}`;
+      offer.append(perk, cost);
+      body.append(offer);
+      skip.title = `${name}\n${detail}\n跳过本站将放弃达标奖励和夜市。`;
+      skip.setAttribute('aria-label', `跳过${stationNames[stage.blindType]}`);
+      skip.setAttribute('aria-describedby', `${perk.id} ${cost.id}`);
+      actions.append(skip);
+    }
+    if (rule) {
+      body.append(paragraph(stage.ruleLabel));
+      actions.append(rule);
+    }
+    card.append(image(art.has(scene) ? scene : stage.art, 'blind-select-art', '', '◆'), body, actions);
+    return card;
+  }
+
+  function blindRouteView(receipt) {
     const stages = game.routeSchedule(state);
     const chapter = stages[0].chapter;
     modalTitle('选择下一站', state.endless ? `无尽 · 第 ${chapter} 段车程` : `第 ${chapter} 段车程`);
@@ -1454,52 +2159,27 @@
     note.id = 'blind-select-rule-note';
     note.hidden = true;
     note.setAttribute('aria-live', 'polite');
-    const status = { upcoming: '待进站', cleared: '已达标', skipped: '已跳过' };
-    for (const stage of stages) {
-      const card = element('article', 'blind-select-card');
-      card.dataset.blindType = stage.blindType;
-      card.dataset.status = stage.status;
-      const scene = `scene-${stage.scene || stage.id}`;
-      card.append(image(art.has(scene) ? scene : stage.art, 'blind-select-art', '', '◆'));
-      const body = element('div', 'blind-select-content');
-      const target = element('div', 'blind-select-target');
-      target.title = `目标 ${number.format(stage.target)} 分`;
-      target.append(element('span', '', '目标分'), element('strong', '', shortScore(stage.target)));
-      body.append(element('span', 'blind-select-kind', stationNames[stage.blindType]), element('h3', '', stage.name), target);
-      const actions = element('div', 'blind-select-actions');
-      if (stage.status === 'open') {
-        const enter = button('blind-select-enter', '进站', () => enterRouteStage(stage));
-        enter.setAttribute('aria-label', `进入${stage.name}，目标 ${number.format(stage.target)} 分`);
-        actions.append(enter);
-      } else {
-        actions.append(element('span', 'blind-select-state', status[stage.status]));
+    grid.append(...stages.map(stage => blindStopCard(stage, note)));
+    nodes['modal-content'].append(grid);
+    const pending = game.pendingSkipRewards(state);
+    if (receipt || pending.length) {
+      const feedback = element('div', 'blind-skip-feedback');
+      feedback.setAttribute('role', 'status');
+      if (receipt && skipRewardTiming(receipt) === 'immediate') {
+        feedback.append(rewardCaption(receipt, 'blind-skip-receipt', `已领取 · ${receipt.short}`));
       }
-      if (stage.canSkip) {
-        const skip = button('blind-select-skip', '跳过', () => skipRouteStage(stage));
-        skip.title = '跳过本站会放弃该站奖励和逛夜市的机会。';
-        skip.setAttribute('aria-label', `跳过${stationNames[stage.blindType]}`);
-        actions.append(skip);
+      if (pending.length) {
+        const held = element('span', 'blind-skip-pending');
+        held.append(element('strong', '', '待生效'), ...pending.map(reward => rewardCaption(reward, 'blind-skip-reward')));
+        feedback.append(held);
       }
-      const rule = button('blind-select-rule', '?', () => {
-        if (closeBlindRule() === rule) return;
-        note.replaceChildren(element('strong', '', stage.name), paragraph(stage.ruleLabel || stage.description));
-        note.hidden = false;
-        rule.setAttribute('aria-expanded', 'true');
-        note.scrollIntoView({ block: 'nearest' });
-      });
-      rule.dataset.routeRule = stage.id;
-      rule.setAttribute('aria-label', `查看${stage.name}规则`);
-      rule.setAttribute('aria-controls', note.id);
-      rule.setAttribute('aria-expanded', 'false');
-      actions.append(rule);
-      card.append(body, actions);
-      grid.append(card);
+      if (feedback.childElementCount) nodes['modal-content'].append(feedback);
     }
-    nodes['modal-content'].append(grid, note);
+    nodes['modal-content'].append(note);
   }
 
-  function routeView() {
-    if (state.mode === 'blind') return blindRouteView();
+  function routeView(receipt) {
+    if (state.mode === 'blind') return blindRouteView(receipt);
     modalTitle('选择下一站', `第 ${state.round + 1} / ${game.totalRounds(state)} 站`);
     const options = element('div', state.routes.length === 1 ? 'route-options single' : 'route-options');
     for (const stage of state.routes) {
@@ -1520,6 +2200,25 @@
       options.append(frame);
     }
     nodes['modal-content'].append(options);
+  }
+
+  function payoutView() {
+    modalTitle('站台通关', state.stage.name);
+    stationPayout.render(nodes['modal-content'], {
+      state, number, final: !state.endless && state.round === game.totalRounds(state),
+      onContinue: () => {
+        if (portrait.matches || state.phase !== 'payout') return;
+        const reward = state.payout.total;
+        if (!game.collectPayout(state)) return;
+        if (reward) {
+          clearCoinGain();
+          sound.play('coin');
+        }
+        save();
+        render();
+        showModal(state.phase);
+      },
+    });
   }
 
   function finishView() {
@@ -1575,6 +2274,7 @@
     purchaseDrag.cancel();
     hideEffectTip();
     interruptSettlement();
+    clearCoinGain();
     motion.cancel();
     setScoreFire();
     menuDialog = false;
@@ -1585,6 +2285,7 @@
     for (const surface of gameSurfaces) surface.hidden = true;
     nodes['home-resume'].hidden = !hasJourney;
     updateSaleAvailability();
+    updateMusic();
     nodes['home-start'].focus({ preventScroll: true });
   }
 
@@ -1597,6 +2298,7 @@
     if (!hasJourney || portrait.matches) return;
     showGame();
     render();
+    if (state.pendingDraw) finishHandSettlement(true);
     if (state.phase !== 'play') showModal(state.phase);
     else nodes.hand.firstElementChild?.focus({ preventScroll: true });
   }
@@ -1618,11 +2320,14 @@
     closeModal();
     showGame();
     if (state.phase === 'route') {
+      if (tutorial && mode === 'blind') {
+        enterRouteStage(state.routes[0]);
+        return;
+      }
       render();
       showModal('route');
       return;
     }
-    sound.play('deal');
     render({ dealFrom: new Map() });
     nodes.hand.firstElementChild?.focus({ preventScroll: true });
   }
@@ -1646,37 +2351,59 @@
     inspectors.catalog(nodes['modal-content'], { game });
   }
 
-  function oracleArt(card) {
-    return image(art.forEntry(oracleKind(card), card), 'oracle-art', '', '✧');
-  }
-
-  function finishPack(id) {
-    if (!game.takePack(state, id)) return false;
+  function finishPack(id, replaceSlot) {
+    const playing = game.PACKS[state.pack?.id]?.pool === 'playing';
+    const card = playing && id ? game.packChoice(state, id) : null;
+    if (!game.takePack(state, id, replaceSlot)) return false;
     sound.play(id ? 'claim' : 'click');
     save();
     render();
     showMarket();
+    if (card) nodes['purchase-status'].textContent = `${cardName(card)}已加入本局牌组。`;
     return true;
   }
 
   function packShelf() {
     const pack = game.PACKS[state.pack.id];
     const shelf = element('section', 'market-pack');
+    shelf.dataset.packPool = pack.pool;
+    const playing = pack.pool === 'playing';
+    shelf.dataset.packFamily = pack.pool === 'fortune' ? 'workshop' : 'playing';
+    const replacing = packReplacesSlot(pack.id);
+    shelf.toggleAttribute('data-pack-replacement', replacing);
+    const heading = element('div', 'market-pack-heading');
     const header = element('h3', 'market-pack-title', `${pack.name} · 三选一`);
     header.id = 'market-pack-title';
     header.tabIndex = -1;
-    header.title = '拖一张到领取区';
+    const instruction = replacing ? replacePackGuide : playing ? deckPackGuide : '拖一张到领取区';
+    header.title = instruction;
+    heading.append(header, element('span', 'market-pack-kind', packKinds[pack.pool]));
     shelf.setAttribute('aria-labelledby', header.id);
+    const guide = replacing || playing ? element('p', 'market-pack-guide', instruction) : null;
+    if (guide) {
+      guide.id = 'market-pack-guide';
+      header.setAttribute('aria-describedby', guide.id);
+    }
     const cards = element('div', 'oracle-rack pack-reveal');
     for (const [index,id] of state.pack.choices.entries()) {
-      const card = game.fortuneCard(id);
+      const card = game.packChoice(state, id);
       const tile = element('article', 'oracle-choice pack-card');
-      tile.style.setProperty('--pack-index', String(index));
       const face = button('market-card-face pack-inspect', '');
       face.dataset.packChoice = id;
-      face.setAttribute('aria-label', `查看${card.name}效果`);
-      face.append(oracleArt(card));
-      setEffectTip(face, card.name, card.description, true, game.setLinks(oracleKind(card), id));
+      const name = playing ? cardName(card) : card.name;
+      face.setAttribute('aria-label', playing ? name : `查看${name}效果`);
+      if (guide) face.setAttribute('aria-describedby', guide.id);
+      if (playing) {
+        const printed = cardFace(card, false, index);
+        printed.classList.replace('played', 'pack-playing-face');
+        printed.setAttribute('aria-hidden', 'true');
+        face.append(printed);
+        setEffectTip(face, name, '加入本局牌组。', true);
+      } else {
+        const kind = oracleKind(card);
+        face.append(propCards.front(kind, card, { className: 'pack-prop-face' }));
+        setEffectTip(face, name, card.description, true, game.setLinks(kind, id), null, { kind, item: card });
+      }
       tile.append(face);
       cards.append(tile);
     }
@@ -1684,7 +2411,9 @@
     const decline = button('utility', '不领取', () => finishPack(null));
     decline.id = 'pack-decline';
     actions.append(decline);
-    shelf.append(header, cards, actions);
+    shelf.append(heading, cards);
+    if (guide) actions.prepend(guide);
+    shelf.append(actions);
     return shelf;
   }
 
@@ -1709,6 +2438,7 @@
   }
 
   function showModal(view, detail) {
+    if (resolving) return;
     saleDrag.cancel();
     handReorder.cancel();
     purchaseDrag.cancel();
@@ -1723,10 +2453,11 @@
       return;
     }
     nodes.modal.dataset.view = view;
+    nodes['modal-close'].hidden = view === 'payout';
     nodes.modal.toggleAttribute('data-blind-select', view === 'route' && state.mode === 'blind');
     nodes['modal-content'].replaceChildren();
     const views = {
-      help: helpView, deck: deckView, route: routeView, won: finishView, lost: finishView,
+      help: helpView, deck: deckView, route: () => routeView(detail), payout: payoutView, won: finishView, lost: finishView,
       restart: restartView,
       catalog: catalogView, settlement: () => settlementView(detail), blind: blindView,
       'route-rule': () => stageRuleView(detail, detail.ruleLabel, true),
@@ -1744,8 +2475,8 @@
 
   function modalFocusTarget() {
     const first = nodes.modal.hasAttribute('data-blind-select') ? '.blind-select-enter'
-      : nodes.modal.dataset.view === 'route' ? 'button' : '#continue-after-win';
-    return nodes['modal-content'].querySelector(first) || nodes['modal-title'];
+      : { route: 'button', payout: '#station-payout-continue', won: '#continue-after-win' }[nodes.modal.dataset.view];
+    return (first && nodes['modal-content'].querySelector(first)) || nodes['modal-title'];
   }
 
   function closeModal() {
@@ -1756,6 +2487,7 @@
 
   function updateOrientation() {
     const blocked = portrait.matches;
+    sound.setBlocked(blocked);
     const focused = document.activeElement;
     document.documentElement.toggleAttribute('data-portrait-locked', blocked);
     for (const surface of [nodes.home, ...gameSurfaces]) surface.inert = blocked;
@@ -1796,6 +2528,7 @@
   }
 
   function dismissModal() {
+    if (nodes.modal.dataset.view === 'payout') return;
     const returnToRoute = nodes.modal.dataset.view === 'route-rule' && nodes['modal-content'].querySelector('.return-to-market');
     if (returnToRoute) returnToRoute.click();
     else closeModal();
@@ -1803,6 +2536,7 @@
 
   function updateMotionPreference(event) {
     if (!event.matches) return;
+    clearCoinGain();
     const pending = resolving;
     interruptSettlement();
     if (!pending) motion.cancel();
@@ -1827,7 +2561,7 @@
   });
   const handReorder = globalThis.BurrowHandOrder.create({
     hand: nodes.hand,
-    enabled: () => state.phase === 'play' && !resolving && !portrait.matches && !nodes.modal.open && !saleDrag.active(),
+    enabled: () => state.phase === 'play' && !handSettling() && !portrait.matches && !nodes.modal.open && !saleDrag.active(),
     onStart: () => {
       hideEffectTip();
       motion.cancel();
@@ -1845,7 +2579,7 @@
     moveCrewCard(source, Number(source.dataset.sellSlot) + direction);
   });
 
-  document.addEventListener('pointerdown', sound.unlock, { passive: true });
+  document.addEventListener('click', sound.unlock, { capture: true, passive: true });
   document.addEventListener('focusin', event => {
     if (!portrait.matches) lastLandscapeFocus = event.target;
   });
@@ -1875,7 +2609,7 @@
   document.addEventListener('keydown', event => {
     if (portrait.matches || !nodes.home.hidden) return;
     sound.unlock();
-    if (nodes.modal.open || saleDrag.active() || purchaseDrag.active() || handReorder.active() ||
+    if (nodes.modal.open || handSettling() || saleDrag.active() || purchaseDrag.active() || handReorder.active() ||
       event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
     if (event.target.matches('input, textarea, select')) return;
     if (event.key === 'Escape' && nodes['game-menu'].open) {
@@ -1883,7 +2617,14 @@
       nodes['menu-toggle'].focus();
       return;
     }
+    if (event.key === 'Escape' && fortuneSelection) {
+      clearFortuneSelection();
+      return;
+    }
     if (event.key === 'Escape' && effectTarget) {
+      const anchor = effectTarget;
+      const inTip = nodes['effect-tip'].contains(document.activeElement);
+      if (inTip) anchor.focus({ preventScroll: true });
       hideEffectTip();
       return;
     }
@@ -1898,12 +2639,6 @@
       play();
     } else if (event.key === 'Escape') {
       hideEffectTip();
-      const finishingRound = resolving && state.phase !== 'play';
-      interruptSettlement();
-      if (finishingRound) {
-        presentOutcome();
-        return;
-      }
       if (selected.size) sound.play('deselect');
       selected.clear();
       notice = '';
@@ -1922,6 +2657,8 @@
     nodes['home-language'].value = i18n.locale;
     refreshNumberFormats();
     displayScoreNumber(displayedScore);
+    if (walletRun === state) updateCoins(displayedCoins);
+    if (coinGain) nodes['coin-gain'].textContent = `+${number.format(coinGain)}`;
     updateTargetLabel();
   });
   nodes.catalog.addEventListener('click', () => showModal('catalog'));
@@ -1944,7 +2681,7 @@
   });
   nodes['modal-close'].addEventListener('click', dismissModal);
   nodes.modal.addEventListener('cancel', event => {
-    if (runSetup.dismissTip(nodes['modal-content'])) {
+    if (nodes.modal.dataset.view === 'payout' || runSetup.dismissTip(nodes['modal-content'])) {
       event.preventDefault();
     } else if (nodes.modal.dataset.view === 'route-rule') {
       event.preventDefault();
@@ -1977,6 +2714,7 @@
   art.background(table, 'has-art', '--felt-art', 'ui-felt');
   art.background(ticket, 'has-ticket-paper', '--ticket-paper', 'ui-ticket');
   art.background(document.documentElement, 'has-card-paper', '--card-paper-image', 'ui-paper');
+  updateMusic();
   updateOrientation();
   if (portrait.addEventListener) portrait.addEventListener('change', updateOrientation);
   else portrait.addListener(updateOrientation);

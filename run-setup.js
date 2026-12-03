@@ -70,7 +70,7 @@
     let hideTimer = 0;
 
     function dismiss(target) {
-      if (!anchor || (target && (anchor.contains(target) || tip.contains(target)))) return false;
+      if (!anchor || (target && anchor.contains(target))) return false;
       clearTimeout(hideTimer);
       anchor.removeAttribute('aria-describedby');
       anchor = null;
@@ -100,9 +100,11 @@
       const rightEdge = width - bounds.width - 8;
       const compact = window.innerHeight <= 340;
       const left = compact ? rightEdge : Math.max(8, Math.min(origin.left, rightEdge));
+      const actions = form.querySelector('.run-setup-actions').getBoundingClientRect();
+      const bottom = Math.min(window.innerHeight, actions.top) - 8;
       const below = origin.bottom + 4;
-      const lowerEdge = window.innerHeight - bounds.height - 8;
-      const top = compact ? Math.min(below, lowerEdge) : below <= lowerEdge ? below : origin.top - bounds.height - 4;
+      const above = origin.top - bounds.height - 4;
+      const top = below + bounds.height <= bottom ? below : Math.min(above, bottom - bounds.height);
       tip.style.left = `${left}px`;
       tip.style.top = `${Math.max(8, top)}px`;
     }
@@ -110,11 +112,10 @@
     function hideUnlessActive() {
       clearTimeout(hideTimer);
       hideTimer = setTimeout(() => {
-        if (!pinned && !anchor?.matches(':hover, :focus-visible') && !tip.matches(':hover')) dismiss();
+        if (!pinned && !anchor?.matches(':hover, :focus-visible')) dismiss();
       }, 200);
     }
 
-    tip.addEventListener('pointerleave', hideUnlessActive);
     glossaryTips.set(form, dismiss);
     return source => {
       dismiss();
@@ -252,6 +253,15 @@
     const start = element('button', 'button-primary', '发车');
     start.id = 'run-start';
     start.type = 'submit';
+    if (!current) {
+      const guide = element('button', 'button-secondary run-guide', '跟着玩一手');
+      guide.id = 'run-guide';
+      guide.type = 'button';
+      guide.addEventListener('click', () => onStart({
+        mode: 'blind', deckId: standardId, challengeId: null, tutorial: true, seed: 'NINE-EXPRESS',
+      }));
+      actions.append(guide);
+    }
     if (typeof onRetry === 'function') {
       const retry = element('button', 'button-secondary', '重试当前牌局');
       retry.id = 'run-retry';

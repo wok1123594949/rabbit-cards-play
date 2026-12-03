@@ -21,8 +21,11 @@
       element.inert = true;
       const art = document.createElement('span');
       art.className = 'purchase-ghost-art';
-      const image = source.querySelector('img');
-      if (image?.complete && image.naturalWidth) {
+      const front = source.querySelector('.prop-card-face, .pack-playing-face');
+      const image = front ? null : source.querySelector('img');
+      if (front) {
+        art.append(front.cloneNode(true));
+      } else if (image?.complete && image.naturalWidth) {
         const illustration = image.cloneNode(false);
         illustration.removeAttribute('id');
         illustration.alt = '';
@@ -32,7 +35,7 @@
         art.textContent = source.querySelector('.glyph, .item-mark, .fortune-slot-glyph')?.textContent || '◇';
       }
       element.append(art);
-      const priceText = action.priceText ?? (Number.isFinite(action.price) ? String(action.price) : '');
+      const priceText = Number.isFinite(action.price) ? String(action.price) : action.priceText || '';
       if (priceText) {
         const price = document.createElement('span');
         price.className = 'purchase-ghost-price';

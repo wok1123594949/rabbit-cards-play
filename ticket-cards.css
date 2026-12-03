@@ -116,42 +116,37 @@
   object-fit: contain;
   object-position: center;
 }
-.card[data-suit] .card-seal {
-  position: static;
-  z-index: 2;
-  color: #762c66;
-  font: inherit;
-  text-shadow: 0 0 2px #fff2bc;
-}
-
-.card[data-suit] .playing-enhancements {
-  --enhancement-badge-size: clamp(6px, 21cqw, 20px);
-  gap: clamp(1px, 1.5cqw, 2px);
-}
-
-.card[data-suit] .playing-enhancements > :is(.card-seal, .playing-mark, .playing-finish) {
-  display: grid;
-  place-items: center;
-  inline-size: var(--enhancement-badge-size);
-  block-size: var(--enhancement-badge-size);
-  padding: 0;
+.card[data-suit][data-enhancement]:is(.enhancement-applied, .enhancement-triggered)::after {
+  position: absolute;
+  inset: 1px;
+  z-index: 4;
   overflow: hidden;
-  border-radius: 3px;
-}
-
-.card[data-suit] .card-seal:has(> img.enhancement-art) {
-  border: 1px solid #a27557;
-  background: #edd09b;
-}
-
-.card[data-suit] img.enhancement-art {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  min-inline-size: 0;
-  min-block-size: 0;
-  object-fit: cover;
+  border-radius: inherit;
   pointer-events: none;
+  content: '';
+}
+
+.card[data-suit][data-enhancement].enhancement-applied::after {
+  background: linear-gradient(125deg, transparent 30%, #fff9e8d8 48%, transparent 61%) no-repeat;
+  background-size: 260% 100%;
+  box-shadow: inset 0 0 0 2px var(--enchantment-light), 0 0 14px var(--enchantment-rim);
+  animation: enhancement-ink .52s cubic-bezier(.2,.72,.24,1) both;
+}
+
+.card[data-suit][data-enhancement].enhancement-triggered::after {
+  box-shadow: inset 0 0 0 2px var(--enchantment-light), inset 0 0 10px var(--enchantment-rim), 0 0 10px var(--enchantment-rim);
+  animation: workshop-trigger .29s ease-out both;
+}
+
+@keyframes enhancement-ink {
+  0% { opacity: 0; background-position: 100% 50%; }
+  26% { opacity: 1; }
+  100% { opacity: 0; background-position: 0% 50%; }
+}
+
+@keyframes workshop-trigger {
+  0%, 100% { opacity: 0; }
+  22% { opacity: 1; }
 }
 
 button.card[data-suit]:not(:disabled):hover {
@@ -164,9 +159,116 @@ button.card[data-suit].selected,button.card[data-suit].selected:not(:disabled):h
   background-image: linear-gradient(150deg,#fff2c740,#d8932d49), var(--card-paper-image, none);
   box-shadow: 0 3px 0 #9e7137,0 0 0 2px #e2b159,0 8px 18px #170f0ca8,0 0 15px #d4a55180;
 }
+.card[data-enhancement=seal] {
+  --enchantment-rim: #a34463;
+  --enchantment-edge: #6c2c47;
+  --enchantment-light: #ffd9c9;
+  --enchantment-stock: #efd2d8;
+  --enchantment-border: solid;
+  --enchantment-plate: radial-gradient(ellipse at 48% 44%, #fff6e9 10%, transparent 78%),
+    linear-gradient(0deg,#a84d678c,transparent 31% 70%,#a8416680);
+  --enchantment-engraving: inset 0 0 0 1px #ffe9d3, 0 0 0 1px #ab4864ba;
+}
+
+.card[data-enhancement=mark] {
+  --enchantment-rim: #4f7655;
+  --enchantment-edge: #3c5246;
+  --enchantment-light: #f4ffcb;
+  --enchantment-stock: #dce9b9;
+  --enchantment-border: dashed;
+  --enchantment-plate: radial-gradient(ellipse at center,#fffbe5ed 3%,#fffbe54d 67%,transparent 100%),
+    var(--enchantment-grain), linear-gradient(140deg,var(--enchantment-stock),var(--enchantment-stock));
+  --enchantment-grain: repeating-linear-gradient(37deg, #58713a48 0 1px, transparent 1px 6px);
+}
+
+.card[data-enhancement-style=saffron] {
+  --enchantment-rim: #a26336;
+  --enchantment-edge: #6f4633;
+  --enchantment-light: #fff1b0;
+  --enchantment-stock: #eee0ae;
+  --enchantment-grain: repeating-linear-gradient(133deg,#9d563c58 0 1px,transparent 1px 6px);
+}
+
+.card[data-enhancement-style=rain] {
+  --enchantment-rim: #486d91;
+  --enchantment-edge: #3b5069;
+  --enchantment-light: #eaf9ff;
+  --enchantment-stock: #c7dced;
+  --enchantment-grain: repeating-linear-gradient(103deg,#456f9c4d 0 1px,transparent 1px 5px);
+}
+
+.card[data-enhancement-style=mint] {
+  --enchantment-grain: repeating-linear-gradient(57deg,#62884b3d 0 1px,transparent 1px 7px),
+    repeating-linear-gradient(123deg,#62884b36 0 1px,transparent 1px 7px);
+}
+
+.card[data-enhancement-style=fare] {
+  --enchantment-rim: #287275;
+  --enchantment-edge: #2e5555;
+  --enchantment-light: #e6ffe9;
+  --enchantment-stock: #a7d5ce;
+  --enchantment-grain: repeating-linear-gradient(0deg,#2f7b7f40 0 1px,transparent 1px 5px);
+}
+
+.card[data-enhancement=finish] {
+  --enchantment-rim: #92602b;
+  --enchantment-edge: #684b35;
+  --enchantment-light: #fff4bd;
+  --enchantment-stock: #f0d489;
+  --enchantment-border: solid;
+  --enchantment-plate: linear-gradient(130deg, #fff9edaa 21%,transparent 23% 29%,#fff9ed9c 30% 38%,transparent 40% 55%,#fffdf3bb 67%,transparent 83%),
+    var(--enchantment-grain, linear-gradient(155deg,transparent,#a263393b));
+  --enchantment-engraving: inset 0 0 0 1px var(--enchantment-light), 0 0 0 1px var(--enchantment-rim);
+}
+
+.card[data-enhancement-style=glazed] {
+  --enchantment-rim: #327b69;
+  --enchantment-edge: #285849;
+  --enchantment-light: #e2fff5;
+  --enchantment-stock: #b5e1cd;
+  --enchantment-grain: radial-gradient(ellipse at 8% 90%, #387c661f,transparent 48%),
+    radial-gradient(ellipse at 78% 45%,#ffffffeb, transparent 70%);
+}
+
+.card[data-enhancement-style=gilt] {
+  --enchantment-grain: radial-gradient(ellipse at 25% 11%,#a66c344c,transparent 42%),
+    radial-gradient(ellipse at 80% 66%,#cd94296e,transparent 48%);
+}
+
+.card[data-enhancement-style=brushed] {
+  --enchantment-rim: #a2614a;
+  --enchantment-edge: #67493b;
+  --enchantment-light: #fff1d4;
+  --enchantment-stock: #eabf9e;
+  --enchantment-grain: repeating-linear-gradient(146deg,#aa70594d 0 1px,#fff4dd36 1px 3px,transparent 3px 5px);
+}
+
+.card[data-suit][data-enhancement],
+button.card[data-suit][data-enhancement].selected,
+button.card[data-suit][data-enhancement].selected:not(:disabled):hover {
+  --card-edge: var(--enchantment-edge);
+  --card-thread: var(--enchantment-rim);
+  border-color: var(--enchantment-rim);
+  background-color: var(--enchantment-stock);
+  background-image: var(--enchantment-plate);
+}
+.card[data-suit][data-enhancement]::before {
+  border-color: var(--enchantment-rim);
+  border-style: var(--enchantment-border);
+  box-shadow: var(--enchantment-engraving, none);
+  opacity: 1;
+}
 .card.played[data-suit] {
   width: clamp(36px, 5.6vw, 78px);
   min-height: 48px;
+}
+.card.played[data-suit][data-scored] {
+  transform: translateY(clamp(-13px, -1.2dvh, -6px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.played[data-suit] { transition: none; }
+  .card[data-suit][data-enhancement]:is(.enhancement-applied, .enhancement-triggered)::after { content: none; }
 }
 
 .deck-view { display: grid; grid-template-columns: 1fr; gap: 14px; }
@@ -200,18 +302,9 @@ button.card[data-suit].selected,button.card[data-suit].selected:not(:disabled):h
   .deck-row { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
 }
 
-@container (max-width: 80px) {
-  .card[data-suit]:has(.playing-enhancements) .card-corner.reverse { display: none; }
-}
-
 @container (max-width: 33px) {
   .card[data-suit].court-silhouette .court-plate {
     width: min(66%, calc(100% - 10px));
     aspect-ratio: 1;
-  }
-  .card[data-suit] .playing-enhancements > :is(.card-seal, .playing-mark, .playing-finish),
-  .card[data-suit] .card-seal:has(> img.enhancement-art) {
-    border-width: 0;
-    border-radius: 2px;
   }
 }

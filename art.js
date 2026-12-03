@@ -83,6 +83,10 @@
   };
 
   function forEntry(category, entry) {
+    if (category === 'fortune') {
+      const workshop = `final-workshop-${entry.id.slice('fortune-'.length)}`;
+      if (finalArt.has(workshop)) return workshop;
+    }
     let preferred;
     if (directCategories.has(category)) preferred = `final-${entry.id}`;
     else if (namedCategories.has(category)) preferred = `final-${category}-${entry.id}`;
@@ -106,7 +110,7 @@
   }
 
   function isProp(name) {
-    return available.has(name) && /^(?:final-)?(?:item|planet|fortune|pack|pass|mark|finish|set)-/.test(name);
+    return available.has(name) && /^(?:final-)?(?:item|planet|fortune|workshop|pack|pass|mark|finish|set)-/.test(name);
   }
 
   function court(suit, rank) {

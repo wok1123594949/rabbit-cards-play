@@ -29,7 +29,7 @@
   box-shadow: inset 0 0 14px #101e19a3;
 }
 .market-passes .market-pass-chip { display: inline-flex; align-items: center; gap: 5px; }
-.market-pass-chip img { width: 23px; height: 23px; border: 1px solid #a39060; border-radius: 3px; object-fit: cover; }
+.market-pass-chip .market-pass-card { --prop-card-size: clamp(27px, 4vw, 42px); }
 .market-offers .offer { gap: 5px; }
 .market-card-face,.oracle-choice {
   display: grid;
@@ -79,22 +79,6 @@
 .oracle-detail { display: grid; grid-template-columns: minmax(95px,144px) minmax(0,1fr); align-items: start; gap: 10px 13px; }
 .oracle-detail p { margin: 0; word-break: break-word; }
 .oracle-detail .illustrated-art { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.card .playing-enhancements {
-  position: absolute;
-  bottom: 5%;
-  left: 6%;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  font: 700 clamp(5px,17cqw,15px)/1 Georgia,serif;
-}
-.playing-mark,.playing-finish { border-radius: 3px; padding: .12em .16em; }
-.playing-mark { color: #9a3c3c; border: 1px solid #bd764d; background: #ecce99; }
-.playing-finish { color: #2d4c43; border: 1px solid #769381; background: #dfe3b6; }
-.card[data-finish=glazed]::before { border-color: #549b83; opacity: .9; }
-.card[data-finish=gilt]::before { border-color: #a97b26; opacity: .9; }
-.card[data-finish=brushed]::before { border-color: #a75e3c; opacity: .9; }
 .motion-point[data-kind=markBase],.motion-point[data-kind^=finish] { animation-name: card-point-rise; }
 .motion-point[data-kind^=planet] { color: #f9df9a; border-color: #d8b578; }
 

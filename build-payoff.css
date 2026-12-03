@@ -1,0 +1,216 @@
+.table[data-build-heat] {
+  --payoff-rim: #b8a56d;
+  --payoff-light: #d3b77869;
+}
+
+.table[data-build-heat="burst"] {
+  --payoff-rim: #f6d388;
+  --payoff-light: #f4b95c93;
+}
+
+.table[data-chain-heat="warm"] { --chain-rim: #c9a2678f; --chain-light: #e3ac523e; }
+.table[data-chain-heat="hot"] { --chain-rim: #e5ae6ed9; --chain-light: #f0ba605b; }
+.table[data-chain-heat="surge"] { --chain-rim: #f6ce90; --chain-light: #f0bd6e8f; }
+
+.play-area #table-zone[data-chain-heat] .table-oval {
+  border-color: var(--chain-rim);
+  box-shadow: inset 0 0 20px var(--chain-light), 0 0 13px var(--chain-light);
+}
+
+.play-area #table-zone.scoring[data-build-heat] .table-oval {
+  border-color: var(--payoff-rim);
+  box-shadow: inset 0 0 23px var(--payoff-light), 0 0 20px var(--payoff-light);
+}
+
+#build-payoff {
+  position: absolute;
+  z-index: 4;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 12px);
+  padding: 7px 13px 8px;
+  border: 1px solid var(--payoff-rim, #b8a56d);
+  border-radius: 7px;
+  background: linear-gradient(147deg, #31483a, #152b22 72%);
+  box-shadow: 0 4px 16px #0d1d16e0, 0 0 13px var(--payoff-light, #d3b77869);
+  color: #fff0c7;
+  text-align: center;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+#build-payoff[hidden],
+.table:has(#build-payoff:not([hidden])) .score-beat { display: none; }
+
+.build-payoff-score {
+  font: 780 clamp(19px, 3.2vw, 38px)/1.02 var(--number-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.build-payoff-meta { color: #e7d9a9; font: 700 12px/1.23 var(--sans); }
+.build-payoff-meta:empty { display: none; }
+
+.motion-point[data-kind="setTimes"] {
+  border-color: #f4cf83;
+  background: #303e2a;
+  color: #fff0bf;
+  box-shadow: 0 0 11px #d7ac5a82, 0 3px 11px #151d15d4;
+}
+
+.motion-point[data-kind="companionGrowth"] {
+  border-color: #a4b988;
+  background: #273b31;
+  color: #e8f0cc;
+}
+
+.motion-point[data-tone="factor"],
+.play-area #table-zone .score-beat[data-tone="factor"] {
+  border-color: #efbc76;
+  color: #ffebc1;
+  background: #4b3725f5;
+}
+
+.motion-point[data-tone="growth"],
+.play-area #table-zone .score-beat[data-tone="growth"] {
+  border-color: #9fb88b;
+  color: #f0ffd7;
+  background: #273a2ff5;
+}
+
+.rail-impact {
+  position: absolute;
+  inline-size: var(--impact-span, 36px);
+  block-size: 7px;
+  translate: -50% -50%;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #ffdda8a8 0, #e2a66057 38%, transparent 72%);
+  animation: rail-contact .31s ease-out both;
+}
+
+.rail-impact-dust {
+  --dust-x: -8px;
+  position: absolute;
+  inset: 29% auto auto 31%;
+  inline-size: 7px;
+  block-size: 1px;
+  border-radius: 50%;
+  background: #ffddb0;
+  transform-origin: right;
+  animation: rail-dust .30s ease-out both;
+}
+
+.rail-impact-dust:last-child {
+  --dust-x: 13px;
+  inset-inline-start: 61%;
+  inline-size: 5px;
+}
+
+.rail-impact[data-side="left"] .rail-impact-dust { rotate: -8deg; }
+.rail-impact[data-side="right"] .rail-impact-dust { rotate: 8deg; }
+
+#table-sparks .rail-spark {
+  inline-size: 12px;
+  block-size: 3px;
+  border-radius: 50% 0 50% 0;
+  background: linear-gradient(90deg, #ffe8b3, #e5a04f 45%, #c97327 83%, transparent);
+  transform-origin: 15% center;
+  box-shadow: -2px 0 8px #ffba6490;
+  animation: rail-spark .62s var(--spark-delay, 0ms) ease-out both;
+}
+
+#table-sparks:not(.emphasis) .rail-spark {
+  inline-size: 7px;
+  block-size: 2px;
+  animation-duration: .43s;
+}
+
+.motion-labels .score-transfer.score-charge {
+  inline-size: 32px;
+  block-size: 11px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 64% 50%, #fff7d5 0, #ffd790 30%, #e3913e89 53%, transparent 75%);
+  box-shadow: 0 0 12px #ffc87283;
+  animation: score-charge .36s cubic-bezier(.46,.06,.75,.56) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .table[data-build-heat] #build-payoff:not([hidden]) {
+    animation: build-payoff-arrive .31s cubic-bezier(.17,.68,.26,1) both;
+  }
+
+  .table.scoring[data-build-heat] .table-oval {
+    animation: build-payoff-ring .62s ease-out;
+  }
+
+  .table[data-motion-phase="banking"][data-chain-heat="surge"] .table-sparks::before {
+    content: '';
+    position: absolute;
+    inset: 19% 3% 13%;
+    background: radial-gradient(ellipse at 50% 52%, #ffbe6f73 0, #d5874335 37%, transparent 68%);
+    mix-blend-mode: screen;
+    pointer-events: none;
+    animation: headlamp-sweep .56s ease-out both;
+  }
+
+  @keyframes build-payoff-arrive {
+    0% { opacity: .35; scale: .89; }
+    45% { scale: 1.03; }
+    100% { opacity: 1; scale: 1; }
+  }
+
+  @keyframes build-payoff-ring {
+    0% { opacity: .8; }
+    28% { opacity: 1; box-shadow: inset 0 0 32px var(--payoff-light), 0 0 25px var(--payoff-light); }
+    100% { opacity: 1; }
+  }
+}
+
+@keyframes rail-contact {
+  0% { opacity: 0; transform: scale(.34, .6); }
+  21% { opacity: .82; transform: scale(.94, 1); }
+  100% { opacity: 0; transform: scale(1.36, .25); }
+}
+
+@keyframes rail-dust {
+  0% { opacity: .76; transform: scaleX(.21); }
+  100% { opacity: 0; transform: translate(var(--dust-x), -4px) scaleX(.55); }
+}
+
+@keyframes rail-spark {
+  0% { opacity: 0; transform: rotate(var(--spark-angle)) scale(.25); }
+  19% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--spark-angle)) scale(.58, .4); }
+}
+
+@keyframes score-charge {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.52); }
+  36% { opacity: 1; }
+  79% { opacity: .9; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--score-travel-x)), calc(-50% + var(--score-travel-y))) scale(.32); }
+}
+
+@keyframes headlamp-sweep {
+  0% { opacity: 0; transform: translateX(-28%) scaleX(.7); }
+  33% { opacity: .74; }
+  100% { opacity: 0; transform: translateX(23%) scaleX(1.13); }
+}
+
+@media (orientation: landscape) and (max-height: 420px) {
+  #build-payoff { gap: 2px; padding: 4px 8px 5px; }
+  .build-payoff-score { font-size: clamp(18px, 4.6dvh, 25px); }
+  .build-payoff-meta { font-size: 10px; }
+  .rail-impact { block-size: 5px; }
+  #table-sparks .rail-spark { inline-size: 8px; block-size: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-impact, #table-sparks .rail-spark, .motion-labels .score-charge { display: none; }
+}

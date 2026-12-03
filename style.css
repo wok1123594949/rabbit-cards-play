@@ -256,7 +256,6 @@ button.card:disabled:not(.selected) { opacity: .75; }
 .card-pip.multi.pip-three { grid-template-columns: repeat(3, 1fr); }
 .card-face { width: 63%; height: 65%; object-fit: cover; object-position: 50% 37%; border-radius: 45% 45% 40% 40%; border: 1px solid #815742; }
 .card-face.glyph { display: grid; place-items: center; color: var(--card-ink); font: 700 30px Georgia,serif; background: #e0b182; }
-.card-seal { position: absolute; left: 7%; bottom: 5%; color: #8f3b76; font: 800 14px Georgia,serif; }
 .card.played {
   width: clamp(34px,5vw,65px); max-height: none; animation: lay-card .38s both cubic-bezier(.18,.74,.32,1.05);
   animation-delay: calc(var(--slot,0) * 32ms); box-shadow: 0 3px 0 #a78368,0 6px 14px #1b0f1b95;
@@ -510,6 +509,7 @@ button.gear-slot:hover { background: #5a3942; }
 .trace-cards { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .trace-card { padding: 4px 6px; border-radius: 4px; background: #f1ddbc; color: #29303d; font: 750 14px var(--number-serif); white-space: nowrap; }
 .trace-card.red { color: #a52c3f; }
+.trace-card[data-non-scoring] { padding: 3px 5px; border: 1px dashed #87836b; background: #bdbba1; color: #3b4439; }
 .trace-grid { display: grid; grid-template-columns: minmax(155px,.82fr) minmax(0,1.18fr); gap: 9px; align-items: start; }
 .trace-steps {
   margin: 0; padding: 5px; list-style: none;

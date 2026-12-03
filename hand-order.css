@@ -37,7 +37,7 @@
 #crew [data-sale-dragging] { opacity: .14; }
 
 .crew-reorder-ghost { border-color: #887b5c; }
-.crew-reorder-ghost .sale-ghost-art img {
+.crew-reorder-ghost .sale-ghost-art > img {
   object-fit: cover;
   object-position: 50% 28%;
 }

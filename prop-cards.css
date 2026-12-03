@@ -1,0 +1,77 @@
+.prop-card-face {
+  --prop-stock: #ead8ae;
+  --prop-shadow: #a47f51;
+  --prop-ink: #294a39;
+  --prop-bezel: #637c57;
+  position: relative;
+  display: block;
+  inline-size: min(100%, var(--prop-card-size, 4rem));
+  aspect-ratio: 5 / 7;
+  flex: none;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--prop-shadow);
+  border-radius: 8% / 5.7%;
+  background: repeating-linear-gradient(136deg, #fff2c122 0 1px, transparent 1px 3px),
+    linear-gradient(157deg, #fff7db 0%, var(--prop-stock) 48%, var(--prop-shadow) 135%);
+  box-shadow: 0 1px 0 #0d1e18, 0 3px 7px #081a1690, inset 0 0 0 1px #fff9e79e;
+  pointer-events: none;
+}
+
+.prop-card-face[hidden] { display: none; }
+.prop-card-face[data-prop-kind=fortune] { --prop-stock: #e5c6b8; --prop-ink: #6c364f; --prop-bezel: #96586a; --prop-shadow: #a86f63; }
+.prop-card-face[data-prop-kind=planet] { --prop-stock: #c7dddb; --prop-ink: #22515c; --prop-bezel: #4e858a; --prop-shadow: #688886; }
+.prop-card-face[data-prop-kind=pack] { --prop-stock: #e9bc8d; --prop-ink: #6b432d; --prop-bezel: #99633f; --prop-shadow: #9d6747; }
+.prop-card-face[data-prop-kind=pass] { --prop-stock: #d8dfb0; --prop-ink: #414a25; --prop-bezel: #768658; --prop-shadow: #788254; }
+.prop-card-face[data-prop-kind=set] { --prop-stock: #e8ce99; --prop-ink: #69482d; --prop-bezel: #8f693d; }
+.prop-card-face[data-prop-kind=mark] { --prop-stock: #cbdcc1; --prop-ink: #36533a; --prop-bezel: #688364; --prop-shadow: #879077; }
+.prop-card-face[data-prop-kind=finish] { --prop-stock: #d0d8dd; --prop-ink: #384f5b; --prop-bezel: #748e9a; --prop-shadow: #839395; }
+
+.prop-card-face::before {
+  position: absolute;
+  inset: 4%;
+  border: 1px solid color-mix(in srgb, var(--prop-ink) 48%, transparent);
+  border-radius: 6% / 4%;
+  content: '';
+}
+
+.prop-card-face .prop-card-window {
+  position: absolute;
+  inset: 7% 9%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--prop-bezel);
+  border-radius: 8% / 7%;
+  background: radial-gradient(ellipse at 45% 43%, #4f5f4a, #193026 77%);
+}
+
+.prop-card-face[data-prop-kind=planet] .prop-card-window {
+  border-radius: 46% 46% 8% 8% / 24% 24% 7% 7%;
+}
+
+.prop-card-face .prop-card-window::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #fbdfaa40;
+  content: '';
+}
+
+.prop-card-face .prop-card-art {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  object-fit: cover;
+  object-position: center;
+}
+
+.prop-card-face[data-prop-kind=fortune] .prop-card-window {
+  border-radius: 12% / 8%;
+  background: radial-gradient(ellipse at 48% 40%, #545040, #26382e 76%);
+}
+
+.prop-card-face[data-prop-kind=fortune] .prop-card-art {
+  object-fit: contain;
+}

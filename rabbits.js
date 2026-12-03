@@ -2,13 +2,22 @@
   'use strict';
 
   const families = [
-    ['tickets', '双联票房', 'Twin Ticket Office', '双券切符売場', '쌍표 매표소', 'quill'],
-    ['track', '接轨班', 'Track Crew', '線路班', '선로 조립반', 'keeper'],
-    ['yard', '编组段', 'Marshalling Yard', '車両編成区', '차량 편성소', 'king'],
-    ['service', '站务值班', 'Station Duty', '駅務班', '역무 당직반', 'lantern'],
-    ['timetable', '行车调度', 'Train Dispatch', '運行指令', '열차 운행 관제', 'moon'],
-    ['workshop', '道岔检修', 'Switch Workshop', '分岐器整備班', '분기기 정비반', 'jack'],
-    ['treasury', '夜车账房', 'Night Train Accounts', '夜行列車の会計室', '야간 열차 회계실', 'garden'],
+    ['high', '高牌', 'High Card', 'ハイカード', '하이 카드', 'lantern', ['high'],
+      ['少出几张，留牌给下一手。', 'Play fewer cards and save the rest for the next hand.', '少ない枚数で出して、残りを次の手に温存。', '적은 수의 카드를 내고 나머지는 다음 패에 남겨 둡니다.']],
+    ['pair', '对子', 'Pair', 'ワンペア', '원페어', 'quill', ['pair'],
+      ['靠常见的对子稳定得分。', 'Build steady scores around pairs.', '作りやすいペアで手堅く得点。', '자주 만들 수 있는 원페어로 꾸준히 득점합니다.']],
+    ['twoPair', '两对', 'Two Pair', 'ツーペア', '투페어', 'garden', ['twoPair'],
+      ['留住一对，再凑出另一对。', 'Keep one pair while building a second.', '1組のペアを残し、もう1組をそろえる。', '원페어를 남긴 채 두 번째 원페어를 만듭니다.']],
+    ['groups', '三条与四条', 'Three & Four of a Kind', 'スリーカードとフォーカード', '트리플과 포 카드', 'king', ['three', 'four'],
+      ['集中同一点数，凑成三条或四条。', 'Collect matching ranks for three or four of a kind.', '同じランクを集めて3枚組や4枚組に。', '같은 숫자를 모아 트리플이나 포 카드를 만듭니다.']],
+    ['fullHouse', '葫芦', 'Full House', 'フルハウス', '풀하우스', 'queen', ['fullHouse'],
+      ['凑齐三张同点数牌和一对。', 'Combine three matching ranks with a pair.', '同ランク3枚とペアをそろえる。', '같은 숫자 세 장에 원페어를 더합니다.']],
+    ['straight', '顺子', 'Straight', 'ストレート', '스트레이트', 'keeper', ['straight', 'straightFlush'],
+      ['保留连号，补齐五张组成顺子。', 'Keep consecutive ranks and complete a five-card straight.', '連番を残し、5枚のストレートをそろえる。', '연속 숫자를 남겨 다섯 장 스트레이트를 완성합니다.']],
+    ['flush', '同花', 'Flush', 'フラッシュ', '플러시', 'moon', ['flush', 'straightFlush'],
+      ['集中一种花色，凑满五张。', 'Collect five cards of the same suit.', '同じスートを5枚そろえる。', '같은 무늬의 카드 다섯 장을 모읍니다.']],
+    ['utility', '通用支援', 'Utility', '汎用サポート', '범용 지원', 'jack', [],
+      ['为不同构筑补充得分、金币或换牌能力。', 'Support different builds with points, gold, or redraw help.', '得点や金貨、引き直しでさまざまな構成を支援。', '점수, 금화, 카드 교체로 여러 빌드를 지원합니다.']],
   ];
 
   function rankCounts(cards) {
@@ -34,19 +43,23 @@
     }
     const pairs = [...counts].filter(([, size]) => size === 2).map(([rank]) => rank);
     const stacks = [...counts.values()];
-    return { pairs, longest, three: stacks.includes(3), four: stacks.includes(4) };
+    return { pairs, longest, three: stacks.includes(3), four: stacks.some(count => count >= 4) };
   }
 
   const paired = (_, f) => f.pairs.length > 0;
   const grouped = (_, f) => f.three || f.four;
   const formed = c => c.hand.id !== 'high';
+  const high = c => c.hand.id === 'high';
   const straight = c => c.hand.id === 'straight' || c.hand.id === 'straightFlush';
+  const flush = c => c.hand.id === 'flush' || c.hand.id === 'straightFlush';
   const repeated = c => c.lastHand === c.hand.id;
   const upgraded = c => c.planetLevel > 0;
   const conditions = {
     any: [() => true, '每次出牌', 'On every play', '出すたび', '카드를 낼 때마다'],
     pair: [paired, '本手含对子', 'When the hand contains a pair', '手にペアがあると', '이번 패에 원페어가 있으면'],
+    pairExact: [c => c.hand.id === 'pair', '本手牌型为对子', 'When the hand type is Pair', '役がワンペアのとき', '족보가 원페어이면'],
     twoPair: [(_, f) => f.pairs.length === 2, '凑成两对', 'When you play two pairs', 'ツーペアを出すと', '투페어를 내면'],
+    twoPairRepeat: [c => c.hand.id === 'twoPair' && repeated(c), '连续两手打出两对', 'When you play two pairs twice in a row', 'ツーペアを2回続けて出すと', '투페어를 두 번 연달아 내면'],
     pairLow: [(_, f) => f.pairs.some(rank => rank <= 8), '本手含两张同点数的 2 至 8', 'When the hand contains a pair ranked 2–8', '2～8のペアがあると', '숫자 2~8의 원페어가 있으면'],
     pairHigh: [(_, f) => f.pairs.some(rank => rank >= 9), '本手含两张同点数的 9 至 A', 'When the hand contains a pair ranked 9 through A', '9～Aのペアがあると', '숫자 9~A의 원페어가 있으면'],
     pairShort: [(c, f) => c.cards.length === 2 && paired(c, f), '只打出一对', 'When you play just one pair', 'ペア2枚だけを出すと', '원페어 두 장만 내면'],
@@ -54,7 +67,10 @@
     pairRepeat: [(c, f) => repeated(c) && paired(c, f), '重打上一手牌型且含对子', 'When you repeat the last hand type with a pair', 'ペアを含み、直前と同じ役を出すと', '원페어를 포함해 직전 족보를 반복하면'],
     pairUpgraded: [(c, f) => upgraded(c) && paired(c, f), '本手牌型已升级且含对子', 'When an upgraded hand contains a pair', 'レベルを上げた役にペアがあると', '레벨을 올린 족보에 원페어가 있으면'],
     fullHouse: [c => c.hand.id === 'fullHouse', '打出葫芦', 'When you play a full house', 'フルハウスを出すと', '풀하우스를 내면'],
+    fullHouseRepeat: [c => c.hand.id === 'fullHouse' && repeated(c), '连续两手打出葫芦', 'When you play full houses twice in a row', 'フルハウスを2回続けて出すと', '풀하우스를 두 번 연달아 내면'],
+    threeToFullHouse: [c => c.lastHand === 'three' && c.hand.id === 'fullHouse', '上一手为三条且本手为葫芦', 'When you follow three of a kind with a full house', 'スリーカードの次にフルハウスを出すと', '트리플에 이어 풀하우스를 내면'],
     three: [(_, f) => f.three, '本手含三张同点数牌', 'When the hand includes a group of exactly three matching ranks', '同じランクがちょうど3枚の組があると', '같은 숫자가 정확히 세 장인 묶음이 있으면'],
+    threeExact: [c => c.hand.id === 'three', '本手牌型为三条', 'When the hand type is Three of a Kind', '役がスリーカードのとき', '족보가 트리플이면'],
     four: [(_, f) => f.four, '打出四条', 'When you play four of a kind', 'フォーカードを出すと', '포카드를 내면'],
     sameGroup: [grouped, '本手有至少三张同点数牌', 'When the hand contains at least three matching ranks', '同じランクが3枚以上あると', '같은 숫자가 세 장 이상이면'],
     groupFirst: [(c, f) => c.firstHand && grouped(c, f), '本站首手有至少三张同点数牌', 'When the first hand at this stop has at least three matching ranks', 'この駅の初手で同ランクが3枚以上あると', '이번 역 첫 패에 같은 숫자가 세 장 이상이면'],
@@ -66,6 +82,10 @@
     runFirst: [(c, f) => c.firstHand && f.longest >= 3, '本站首手含三连号', 'When the first hand at this stop contains three consecutive ranks', 'この駅の初手に3枚以上の連番があると', '이번 역 첫 패에 연속 숫자가 세 장 이상이면'],
     runUpgraded: [(c, f) => upgraded(c) && f.longest >= 3, '本手牌型已升级且含三连号', 'When an upgraded hand contains three consecutive ranks', 'レベルを上げた役に3枚以上の連番があると', '레벨을 올린 족보에 연속 숫자가 세 장 이상이면'],
     straightRepeat: [c => straight(c) && repeated(c), '连续两手打出同一种顺子牌型', 'When you repeat the same straight hand type', '同じストレート系の役を連続で出すと', '같은 스트레이트 계열 족보를 연달아 내면'],
+    flush: [flush, '打出同花或同花顺', 'When you play a flush or straight flush', 'フラッシュかストレートフラッシュを出すと', '플러시나 스트레이트 플러시를 내면'],
+    flushRepeat: [c => flush(c) && repeated(c), '连续两手打出同一种同花牌型', 'When you repeat the same flush hand type', '同じフラッシュ系の役を連続で出すと', '같은 플러시 계열 족보를 연달아 내면'],
+    flushFour: [c => c.cards.length >= 4 && c.cards.every(card => card.suit === c.cards[0].suit), '打出至少四张牌且全部同花色', 'When you play at least four cards all of the same suit', '同じスートだけで4枚以上出すと', '같은 무늬로만 네 장 이상 내면'],
+    flushUpgraded: [c => flush(c) && upgraded(c), '打出已升级的同花或同花顺', 'When you play an upgraded flush or straight flush', 'レベルを上げたフラッシュかストレートフラッシュを出すと', '레벨을 올린 플러시나 스트레이트 플러시를 내면'],
     pairAndRun: [(c, f) => paired(c, f) && f.longest >= 3, '本手同时含对子和三连号', 'When the hand contains a pair and three consecutive ranks', 'ペアと3枚以上の連番が両方あると', '원페어와 세 장 이상의 연속 숫자가 함께 있으면'],
     level: [upgraded, '打出已升级的牌型', 'When you play an upgraded hand type', 'レベルを上げた役を出すと', '레벨을 올린 족보를 내면'],
     levelFirst: [c => c.firstHand && upgraded(c), '本站首手打出已升级的牌型', 'When the first hand at this stop has an upgraded type', 'この駅の初手にレベルを上げた役を出すと', '이번 역 첫 패에 레벨을 올린 족보를 내면'],
@@ -79,8 +99,11 @@
     threeCards: [c => c.cards.length === 3, '恰好打出三张牌', 'When you play exactly three cards', 'ちょうど3枚出すと', '정확히 세 장을 내면'],
     fourCards: [c => c.cards.length === 4, '恰好打出四张牌', 'When you play exactly four cards', 'ちょうど4枚出すと', '정확히 네 장을 내면'],
     fiveCards: [c => c.cards.length === 5, '打满五张牌', 'When you play five cards', '5枚出すと', '다섯 장을 내면'],
-    high: [c => c.hand.id === 'high', '打出高牌', 'When you play high card', 'ハイカードを出すと', '하이 카드를 내면'],
-    highFirst: [c => c.firstHand && c.hand.id === 'high', '本站首手打出高牌', 'When you open this stop with high card', 'この駅の初手でハイカードを出すと', '이번 역 첫 패에 하이 카드를 내면'],
+    high: [high, '打出高牌', 'When you play high card', 'ハイカードを出すと', '하이 카드를 내면'],
+    highFirst: [c => c.firstHand && high(c), '本站首手打出高牌', 'When you open this stop with high card', 'この駅の初手でハイカードを出すと', '이번 역 첫 패에 하이 카드를 내면'],
+    highShort: [c => high(c) && c.cards.length <= 2, '只打一张或两张牌，牌型为高牌', 'When you play high card using one or two cards', '1枚か2枚でハイカードを出すと', '한 장이나 두 장으로 하이 카드를 내면'],
+    highSingle: [c => high(c) && c.cards.length === 1, '只打一张高牌', 'When you play a single high card', '1枚でハイカードを出すと', '하이 카드를 한 장만 내면'],
+    highRepeat: [c => high(c) && repeated(c), '连续两手打出高牌', 'When you play high card twice in a row', 'ハイカードを2回続けて出すと', '하이 카드를 두 번 연달아 내면'],
   };
 
   function matches(trigger, context) {
@@ -102,6 +125,11 @@
     return [...wanted];
   }
 
+  function seekFlush(kept, candidate) {
+    const sameSuit = kept.filter(card => card.suit === candidate.suit);
+    return sameSuit.length >= 3 && !sameSuit.some(card => card.rank === candidate.rank);
+  }
+
   const seekRules = {
     pair: [c => [...c].filter(([, n]) => n === 1).map(([r]) => r), '把保留的单张配成对子', 'pair an unpaired rank', '残した1枚をペアに', '남긴 한 장을 원페어로'],
     pairLow: [c => [...c].filter(([r, n]) => n === 1 && r <= 8).map(([r]) => r), '把保留的 2 至 8 单张配成对子', 'pair a lone card ranked 2–8', '残した2～8の1枚をペアに', '남긴 2~8 카드 한 장을 원페어로'],
@@ -113,6 +141,7 @@
     gap: [c => findRun(c, 3, [1]), '填上保留的两张牌中间缺的一个点数', 'fill a one-rank gap between held cards', '残した2枚の間の欠けたランクを補う', '남긴 두 장 사이의 빠진 숫자를 채움'],
     runConnect: [c => findRun(c, 3, [0, 1, 2]), '找一张能和保留的两张牌组成三连号的牌', 'find a card that forms a three-rank run with two held cards', '残した2枚と3連番になる1枚を探す', '남긴 두 장과 세 장 연속을 이루는 카드를 찾음'],
     runExtend: [c => findRun(c, 4, [0, 3]), '把保留的三连号补成四连号', 'extend a held three-card run to four', '残した3連番を4連番に', '남긴 세 장 연속을 네 장 연속으로'],
+    flush: [seekFlush, '找与至少三张保留牌同花色且不重复点数的牌', 'find a new rank of a suit already held on at least three cards', '同じスートが3枚以上残っていれば、そのスートの未所持ランクを探す', '같은 무늬가 세 장 이상 남았다면 그 무늬에서 아직 없는 숫자를 찾음'],
     fullHouse: [c => {
       const values = [...c.values()];
       if (values.includes(3) && values.includes(2)) return [];
@@ -135,6 +164,172 @@
     final: ['结算分', 'final points', '最終得点', '최종 점수'],
   };
 
+  const MAX_SCORING_SEALS = 3;
+  const MAX_LOW_CARDS = 3;
+  const WALLET_GOLD_STEP = 7;
+  const MAX_DISPATCH_REDRAWS = 3;
+  const relayReward = ({ leftScored }, value) => leftScored ? value : 0;
+
+  const mechanicTerms = [
+    ['接力', 'Relay', 'リレー', '릴레이'],
+    ['顺行', 'Ascending', '昇順', '오름차순'],
+    ['压轴', 'Finale', '締め役', '마무리'],
+    ['调度', 'Dispatch', '運行指令', '운행 관제'],
+  ];
+
+  const mechanics = {
+    relayBase: {
+      term: '接力',
+      text: value => [
+        `左侧紧邻的伙伴本手产生计分加成，且打出至少三张同点数牌时，底分 +${value}。`,
+        `If the companion immediately to the left adds to this hand's score and you play at least three cards of the same rank, gain +${value} base points.`,
+        `すぐ左の仲間がこの手の得点を増やし、同じランクを3枚以上出すと基礎点 +${value}。`,
+        `바로 왼쪽 동료가 이번 패의 점수를 높이고 같은 숫자 카드를 세 장 이상 내면 기본 점수 +${value}.`,
+      ],
+      amount: relayReward,
+    },
+    relayFactor: {
+      term: '接力',
+      text: value => [
+        `左侧紧邻的伙伴本手产生计分加成，且本手为两对时，倍率 +${value}。`,
+        `If the companion immediately to the left adds to this hand's score and you play Two Pair, gain +${value} multiplier.`,
+        `すぐ左の仲間がこの手の得点を増やし、ツーペアを出すと倍率 +${value}。`,
+        `바로 왼쪽 동료가 이번 패의 점수를 높이고 투페어를 내면 배수 +${value}.`,
+      ],
+      amount: relayReward,
+    },
+    relayTimes: {
+      term: '接力',
+      text: value => [
+        `左侧紧邻的伙伴本手产生计分加成，且上一手为三条、本手为葫芦时，倍率 ×${value}。`,
+        `If the companion immediately to the left adds to this hand's score and you follow Three of a Kind with a Full House, multiply the multiplier by ${value}.`,
+        `すぐ左の仲間がこの手の得点を増やし、スリーカードの次にフルハウスを出すと倍率 ×${value}。`,
+        `바로 왼쪽 동료가 이번 패의 점수를 높이고 트리플 다음에 풀하우스를 내면 배수 ×${value}.`,
+      ],
+      amount: relayReward,
+    },
+    ascending: {
+      term: '顺行',
+      text: value => [
+        `本手含三连号，且至少两张牌计分，首张计分牌点数低于末张时，倍率 +${value}。`,
+        `If this hand contains three consecutive ranks and has at least two scoring cards, gain +${value} multiplier when the first scoring card ranks below the last.`,
+        `3枚以上の連番を含み、得点対象が2枚以上で、最初の得点対象カードのランクが最後より低いと倍率 +${value}。`,
+        `연속 숫자 세 장을 포함하고 득점 카드가 두 장 이상이며, 첫 득점 카드의 숫자가 마지막보다 낮으면 배수 +${value}.`,
+      ],
+      amount: ({ scoringCards }, value) => scoringCards.length >= 2 && scoringCards[0].rank < scoringCards.at(-1).rank ? value : 0,
+    },
+    faceCloser: {
+      term: '压轴',
+      text: value => [
+        `打出同花或同花顺，末张计分牌是 J、Q、K 或 A 且点数高于前一张计分牌时，倍率 +${value}。`,
+        `Play a Flush or Straight Flush with a J, Q, K, or A as the last scoring card. If it outranks the scoring card before it, gain +${value} multiplier.`,
+        `フラッシュかストレートフラッシュで、最後の得点対象カードが J、Q、K、A のいずれかで、その直前の得点対象カードよりランクが高いと倍率 +${value}。`,
+        `플러시나 스트레이트 플러시의 마지막 득점 카드가 J, Q, K, A 중 하나이고 바로 앞 득점 카드보다 숫자가 높으면 배수 +${value}.`,
+      ],
+      amount: ({ scoringCards }, value) => {
+        const rank = scoringCards.at(-1)?.rank;
+        return rank >= 11 && rank > scoringCards.at(-2)?.rank ? value : 0;
+      },
+    },
+    dispatch: {
+      term: '调度',
+      text: value => [
+        `打出与上一手不同的牌型时，本站每已换过一次牌，底分 +${value}，最多 +${value * MAX_DISPATCH_REDRAWS}。`,
+        `When you change the hand type from your last play, gain +${value} base points per redraw already used at this stop, up to +${value * MAX_DISPATCH_REDRAWS}.`,
+        `直前と違う役を出すと、この駅ですでに使った引き直し1回につき基礎点 +${value}。最大 +${value * MAX_DISPATCH_REDRAWS}。`,
+        `직전과 다른 족보를 내면 이번 역에서 이미 사용한 교체 기회 한 번당 기본 점수 +${value}. 최대 +${value * MAX_DISPATCH_REDRAWS}.`,
+      ],
+      amount: ({ swapsUsed }, value) => Math.min(swapsUsed, MAX_DISPATCH_REDRAWS) * value,
+    },
+    heldAce: {
+      text: value => [
+        `只打 1 至 2 张且牌型是高牌，手里还留有 A 时，倍率 +${value}。`,
+        `Play one or two cards as High Card and keep at least one Ace in hand for +${value} multiplier.`,
+        `1枚か2枚でハイカードを出し、手札にAを残すと倍率 +${value}。`,
+        `한 장이나 두 장으로 하이 카드를 내고 손패에 A를 한 장 이상 남기면 배수 +${value}.`,
+      ],
+      amount: ({ keptCards }, value) => keptCards.some(card => card.rank === 14) ? value : 0,
+    },
+    heldPair: {
+      text: value => [
+        `只打两张组成对子，剩余手牌中还有两张同点数牌时，结算分 +${value}。`,
+        `Play exactly two cards as a Pair while keeping two matching ranks in hand for +${value} final points.`,
+        `2枚だけでワンペアを出し、手札に同じランクの2枚を残すと最終得点 +${value}。`,
+        `두 장만 내서 원페어를 만들고 손패에 같은 숫자 두 장을 남기면 최종 점수 +${value}.`,
+      ],
+      amount: ({ keptCards }, value) => [...rankCounts(keptCards).values()].some(count => count >= 2) ? value : 0,
+    },
+    fourCardTwoPair: {
+      text: value => [
+        `只打四张凑成两对，底分 +${value}。`,
+        `Play exactly four cards as Two Pair for +${value} base points.`,
+        `4枚だけでツーペアを出すと基礎点 +${value}。`,
+        `네 장만 내서 투페어를 만들면 기본 점수 +${value}.`,
+      ],
+      amount: ({ cards }, value) => cards.length === 4 ? value : 0,
+    },
+    runSwapFactor: {
+      text: cap => [
+        `本手含三连号，剩余换牌机会每有一次，倍率 +1，最多 +${cap}。`,
+        `Play three consecutive ranks for +1 multiplier per redraw left, up to +${cap}.`,
+        `3枚以上の連番を含む手を出すと、残りの引き直し1回につき倍率 +1。最大 +${cap}。`,
+        `연속 숫자 세 장 이상을 포함해 내면 남은 교체 횟수당 배수 +1. 최대 +${cap}.`,
+      ],
+      amount: ({ swapsLeft }, cap) => Math.min(swapsLeft, cap),
+    },
+    sealedThree: {
+      text: value => [
+        `本手牌型为三条时，每张带灯印的计分牌使底分 +${value}，最多 +${value * MAX_SCORING_SEALS}。`,
+        `Play Three of a Kind for +${value} base points per scoring card with a Lantern Seal, up to +${value * MAX_SCORING_SEALS}.`,
+        `スリーカードを出すと、得点対象の灯印付きカード1枚につき基礎点 +${value}。最大 +${value * MAX_SCORING_SEALS}。`,
+        `트리플을 내면 점수에 반영되는 등불 인장 카드 한 장당 기본 점수 +${value}. 최대 +${value * MAX_SCORING_SEALS}.`,
+      ],
+      amount: ({ scoringCards }, value) => Math.min(MAX_SCORING_SEALS, scoringCards.filter(card => card.seal).length) * value,
+    },
+    heldLowCards: {
+      text: value => [
+        `只打一张高牌时，手里剩下的 2 至 6 点牌每张使结算分 +${value}，最多 +${value * MAX_LOW_CARDS}。`,
+        `Play a single card as High Card for +${value} final points per card ranked 2–6 kept in hand, up to +${value * MAX_LOW_CARDS}.`,
+        `1枚でハイカードを出すと、手札に残した2～6のカード1枚につき最終得点 +${value}。最大 +${value * MAX_LOW_CARDS}。`,
+        `하이 카드를 한 장만 내면 손패에 남은 숫자 2~6 카드 한 장당 최종 점수 +${value}. 최대 +${value * MAX_LOW_CARDS}.`,
+      ],
+      amount: ({ keptCards }, value) => Math.min(MAX_LOW_CARDS, keptCards.filter(card => card.rank >= 2 && card.rank <= 6).length) * value,
+    },
+    walletFirst: {
+      text: cap => [
+        `本站首手打出已升级的牌型时，手中每有 ${WALLET_GOLD_STEP} 金币，额外获得 1 金币，最多 ${cap} 金币。`,
+        `Open this stop with an upgraded hand to earn 1 gold per ${WALLET_GOLD_STEP} gold in your wallet, up to ${cap} gold.`,
+        `この駅の初手にレベルを上げた役を出すと、所持金${WALLET_GOLD_STEP}枚につき金貨1枚を得る。最大${cap}枚。`,
+        `이번 역 첫 패에 레벨을 올린 족보를 내면 보유 금화 ${WALLET_GOLD_STEP}닢당 1닢을 더 얻습니다. 최대 ${cap}닢.`,
+      ],
+      amount: ({ coins }, cap) => Math.min(cap, Math.floor(coins / WALLET_GOLD_STEP)),
+    },
+    pairSeal: {
+      text: [
+        '每站限一次。只打两张组成对子时，结算后给从左到右第一张未附魔的计分牌加灯印，从下次计分起生效。',
+        'Once per stop, play exactly two cards as a Pair. After scoring, give a Lantern Seal to the first scoring card from the left with no enchantment. The seal adds points from the next time that card scores.',
+        '各駅で1回。2枚だけでワンペアを出すと、得点計算後に左から最初の付与効果のない得点対象カードに灯印を付ける。次にそのカードが得点するときから有効。',
+        '역마다 한 번. 두 장만 내서 원페어를 만들면 점수 계산 후 왼쪽부터 강화 효과가 없는 첫 번째 득점 카드에 등불 인장을 찍습니다. 해당 카드가 다음에 득점할 때부터 적용됩니다.',
+      ],
+    },
+    flushRefund: {
+      text: [
+        '每站限一次。结算同花或同花顺后，若还有下一手、牌堆可换且未达换牌上限，换牌 +1。',
+        'Once per stop, after scoring a Flush or Straight Flush, gain 1 redraw if you have another play, cards left to draw and room under the redraw limit.',
+        '各駅で1回。フラッシュかストレートフラッシュの得点計算後、次の手と山札が残り、引き直しの上限に達していなければ、引き直し +1。',
+        '역마다 한 번. 플러시나 스트레이트 플러시를 계산한 뒤 다음 플레이와 뽑을 카드가 남아 있고 교체 상한에 닿지 않았다면 교체 기회 +1.',
+      ],
+    },
+    firstRerollDiscount: {
+      text: [
+        '夜行列车每次逛夜市时，首次刷新便宜 2 金币，最低 1 金币。',
+        'On the Night Train, the first stock refresh on each Night Market visit costs 2 less gold, to a minimum of 1 gold.',
+        '夜行列車では、夜市に立ち寄るたびに最初の商品入れ替えが金貨2枚分安くなる。最低金貨1枚。',
+        '야간 열차에서 야시장을 방문할 때마다 첫 상품 새로고침 비용이 금화 두 닢 줄어듭니다. 최소 금화 한 닢입니다.',
+      ],
+    },
+  };
+
   function descriptions(trigger, lane, value, train, seek, signature) {
     if (lane === 'redraw') {
       const [, zh, en, ja, ko] = seekRules[seek];
@@ -147,13 +342,20 @@
     const gain = formats[lane](value);
     const text = [`${words[0]}，${gain[0]}。`, `${words[1]}, ${gain[1]}.`, `${words[2]}${gain[2]}。`, `${words[3]} ${gain[3]}.`];
     if (train) {
-      const [when, cap, step] = train;
+      const [when, cap, step, searchTrigger] = train;
       const w = conditions[when].slice(1);
       const u = trainingUnits[lane];
       text[0] += `结算后成长。${w[0]}时，此卡的${u[0]}再 +${step}，最多 ${cap} 次。`;
       text[1] += ` ${w[1]}, gain +${step} ${u[1]} on this card after scoring, up to ${cap} times.`;
       text[2] += `${w[2]}、得点計算後にこのカードの${u[2]}が +${step}。最大${cap}回。`;
       text[3] += ` ${w[3]} 점수 계산 후 이 카드의 ${u[3]}가 +${step}. 최대 ${cap}회.`;
+      if (searchTrigger) {
+        const s = conditions[searchTrigger].slice(1);
+        text[0] += `${s[0]}且换牌找到的那张牌计分时，额外成长 1 次，共用 ${cap} 次上限。`;
+        text[1] += ` ${s[1]}, gain one extra growth if a card found by a redraw companion scores. The same ${cap}-growth cap applies.`;
+        text[2] += `${s[2]}、引き直しで仲間が見つけた札が得点対象なら、さらに1回成長。上限${cap}回を共用。`;
+        text[3] += ` ${s[3]} 교체할 때 동료가 찾은 카드가 득점하면 한 번 더 성장합니다. 최대 ${cap}회 한도를 공유합니다.`;
+      }
       if (signature) {
         const maximum = formats[lane](value + cap * step);
         text[0] += `最高${maximum[0]}。`;
@@ -165,142 +367,47 @@
     return text;
   }
 
-  // ID, local name, translations, family, shop price, condition, score lane, power,
-  // optional growth (condition, cap, increase), optional redraw priority.
-  const roster = [
-    ["lamplighter", "站台灯员", "Platform Lamplighter", "ホーム灯守", "승강장 등불지기", "service", 4, "any", "base", 13],
-    ["scribe", "行车记事员", "Journey Recorder", "運行記録員", "운행 기록원", "timetable", 6, "formed", "base", 10, ["repeat", 7, 3]],
-    ["astrologer", "星图测绘员", "Starchart Surveyor", "星図測量員", "별자리 측량원", "timetable", 8, "level", "factor", 1, ["level", 2, 1]],
-    ["florist", "站台花艺员", "Platform Florist", "ホーム花飾り係", "승강장 꽃장식원", "treasury", 4, "first", "coins", 1],
-    ["ranger", "巡轨员", "Track Patroller", "巡線員", "선로 순찰원", "track", 5, "run3", "base", 18],
-    ["duchess", "专列乘务长", "Royal Train Steward", "御用列車の車掌長", "특별열차 객실장", "yard", 9, "fullHouse", "factor", 5],
-    ["player", "站台幻术师", "Platform Illusionist", "ホーム奇術師", "승강장 마술사", "track", 7, "run4", "final", 90],
-    ["rabbit-dawn-pilot", "首班旗手", "First-train Flagman", "始発の旗手", "첫차 깃발수", "service", 5, "formedFirst", "base", 28],
-    ["rabbit-paper-cowl", "灯罩装配员", "Lampshade Fitter", "灯覆い組立員", "등갓 조립원", "tickets", 5, "pairLow", "base", 16],
-    ["rabbit-night-ferry", "水运接驳员", "Ferry Connector", "連絡船乗務員", "연락선 승무원", "tickets", 5, "pairShort", "factor", 1],
-    ["rabbit-mesh-mender", "灯网检修员", "Lantern Mesh Mechanic", "灯網の整備員", "등불 망 정비원", "service", 4, "formed", "final", 35],
-    ["rabbit-wind-listener", "风向报务员", "Wind Signaller", "風向信号係", "풍향 신호원", "track", 6, "runFirst", "factor", 2],
-    ["rabbit-clock-wick", "报时技师", "Clockline Technician", "時報整備士", "시보 기사", "service", 5, "threeCards", "final", 55],
-    ["rabbit-coal-basket", "燃煤计量员", "Coal Weigher", "石炭計量員", "석탄 계량원", "treasury", 6, "groupFirst", "coins", 2],
-    ["rabbit-copper-lid", "铜徽铆接员", "Brass Badge Riveter", "真鍮徽章の鋲打ち工", "황동 휘장 리벳공", "yard", 6, "three", "factor", 1],
-    ["rabbit-cellar-ember", "末班司炉", "Last-train Stoker", "終電の機関助士", "막차 화부", "service", 10, "formedLast", "times", 2],
-    ["rabbit-glass-etcher", "车灯刻模师", "Headlamp Engraver", "前照灯彫刻工", "전조등 조각공", "timetable", 7, "repeat", "factor", 1, ["repeat", 2, 1]],
-    ["rabbit-cross-thread", "车厢织补员", "Carriage Mender", "客車繕い係", "객차 수선원", "tickets", 6, "pair", "base", 10, ["pair", 8, 2]],
-    ["rabbit-lining-tailor", "内饰裁缝", "Car Interior Tailor", "客車内装の仕立て職人", "객차 내장 재단사", "tickets", 6, "pairHigh", "final", 75],
-    ["rabbit-four-swatch", "车厢配布员", "Carriage Fabric Clerk", "客車生地係", "객차 원단 담당", "tickets", 6, "twoPair", "base", 26],
-    ["rabbit-ink-apron", "车票折线工", "Ticket Folder", "切符折り工", "승차권 접기공", "workshop", 5, "any", "redraw", 0, null, "pair"],
-    ["rabbit-berry-stitch", "站台缝纫员", "Platform Seamster", "ホーム裁縫係", "승강장 재봉사", "tickets", 4, "pairShort", "base", 20],
-    ["rabbit-pocket-flap", "随车裁衣员", "Onboard Tailor", "車内仕立て係", "열차 재단사", "tickets", 10, "pairShort", "factor", 4],
-    ["rabbit-silver-edger", "银扣配装员", "Silver Fastener Fitter", "銀留め金取付工", "은단추 장착공", "tickets", 7, "twoPair", "factor", 2],
-    ["rabbit-plum-bolt", "卧铺整备员", "Sleeper Car Attendant", "寝台車整備員", "침대차 정비원", "timetable", 7, "pairRepeat", "factor", 1, ["pairShort", 2, 1]],
-    ["rabbit-pink-gusset", "礼宾制衣员", "Uniform Tailor", "礼装仕立て職人", "의전복 재단사", "tickets", 6, "pairHigh", "base", 24],
-    ["rabbit-button-punch", "银扣压模员", "Silver Button Stamper", "銀ボタン型押し工", "은단추 프레스공", "tickets", 6, "pairRepeat", "final", 95],
-    ["rabbit-book-gap", "道岔量距员", "Switch Gauge Inspector", "分岐器の間隔検査員", "분기기 간격 검사원", "workshop", 6, "any", "redraw", 0, null, "run"],
-    ["rabbit-rung-checker", "枕木检尺员", "Sleeper Gauge Inspector", "枕木寸法の検査員", "침목 치수 검사원", "track", 6, "run3", "factor", 1],
-    ["rabbit-tall-margin", "轨距测绘师", "Rail Gauge Surveyor", "軌間測量士", "궤간 측량사", "workshop", 6, "any", "redraw", 0, null, "runExtend"],
-    ["rabbit-pocket-index", "运单归档员", "Waybill Archivist", "運送状記録係", "운송장 기록원", "track", 6, "pairAndRun", "final", 85],
-    ["rabbit-middle-folio", "连号排单员", "Serial Ticket Clerk", "連番切符係", "연번 승차권 담당", "track", 10, "straight", "factor", 6],
-    ["rabbit-margin-perforator", "穿孔验票员", "Ticket Punch Inspector", "検札パンチ係", "천공 검표원", "track", 6, "run4", "base", 24],
-    ["rabbit-folded-calendar", "时刻表编绘员", "Timetable Drafter", "時刻表編成係", "시간표 편성원", "timetable", 8, "runUpgraded", "base", 15, ["runUpgraded", 6, 3]],
-    ["rabbit-ace-period", "里程巡检员", "Mileage Inspector", "走行距離検査員", "주행거리 검사원", "timetable", 8, "straightRepeat", "factor", 2, ["straight", 3, 1]],
-    ["rabbit-half-print", "站票印刷工", "Station Ticket Printer", "駅券印刷工", "역 승차권 인쇄공", "treasury", 6, "levelFirst", "coins", 2],
-    ["rabbit-lost-folio", "旧票修补员", "Ticket Restorer", "古い切符の修復係", "낡은 표 복원원", "workshop", 6, "any", "redraw", 0, null, "pairHigh"],
-    ["rabbit-spring-pot", "站花育苗员", "Station Nursery Worker", "駅花壇の育苗係", "역 화단 육묘원", "tickets", 5, "pairFirst", "base", 24],
-    ["rabbit-radish-trench", "护坡班长", "Embankment Foreman", "法面整備の班長", "비탈면 정비 반장", "yard", 8, "groupUpgraded", "base", 19, ["three", 6, 3]],
-    ["rabbit-bean-terrace", "边坡修剪工", "Railside Pruner", "線路脇の剪定工", "선로변 가지치기공", "track", 6, "run3", "final", 45, ["run4", 5, 10]],
-    ["rabbit-mulch-basket", "路堤苗圃员", "Embankment Gardener", "盛土の苗床係", "성토지 묘목 관리원", "workshop", 6, "any", "redraw", 0, null, "four"],
-    ["rabbit-two-seeds", "育种库管员", "Seed Depot Keeper", "種子倉庫の管理員", "종자 창고 관리원", "tickets", 6, "pairLow", "factor", 1],
-    ["rabbit-potter-remnant", "站台砖模工", "Platform Tile Molder", "ホーム煉瓦の型職人", "승강장 벽돌 성형공", "yard", 7, "sameGroup", "base", 14, ["sameGroup", 7, 3]],
-    ["rabbit-nettles-tally", "沿线植保员", "Lineside Plant Inspector", "沿線植物の保全員", "연선 식물 보호원", "yard", 7, "groupRepeat", "factor", 2],
-    ["rabbit-nightshade-prune", "护坡园艺师", "Embankment Horticulturist", "法面の園芸担当", "비탈면 원예사", "yard", 7, "fullHouse", "base", 27, ["groupRepeat", 5, 2]],
-    ["rabbit-orchard-spade", "路肩整地员", "Railbed Grader", "路肩整地工", "노견 정지공", "treasury", 5, "runFirst", "base", 18],
-    ["rabbit-edge-chamomile", "站务花环师", "Station Wreath Maker", "駅の花輪職人", "역 화환 제작자", "tickets", 6, "pairUpgraded", "final", 80],
-    ["rabbit-crown-cousin", "冠印检票员", "Crown Inspector", "王冠印検札員", "왕관 인장 검표원", "tickets", 7, "pairHigh", "factor", 1],
-    ["rabbit-ruby-ward", "红印售票员", "Ruby Cashier", "赤印出札係", "붉은 인장 매표원", "treasury", 6, "pairFirst", "coins", 1],
-    ["rabbit-scribe-jack", "换班记录员", "Shift Clerk", "交代記録係", "교대 기록원", "service", 5, "changed", "base", 14],
-    ["rabbit-gallery-three", "窗画陈列员", "Gallery Attendant", "車窓画展示係", "차창화 전시원", "track", 7, "straight", "factor", 2],
-    ["rabbit-crown-tab", "星票编目员", "Star Archivist", "星券目録係", "별표 기록원", "timetable", 8, "pair", "base", 13, ["pairUpgraded", 7, 3]],
-    ["rabbit-bridge-herald", "接续信号员", "Relay Signaller", "連絡信号係", "연계 신호원", "track", 7, "run4", "base", 23],
-    ["rabbit-quiet-court", "闭站看守", "Closing Attendant", "閉駅番", "폐역 경비원", "service", 7, "formedLast", "final", 100],
-    ["rabbit-duet-marshal", "重奏车掌", "Duet Conductor", "二重奏車掌", "이중주 차장", "tickets", 8, "twoPair", "factor", 3],
-    ["rabbit-braid-queen", "结绳验票员", "Ribbon Inspector", "飾り紐検札員", "장식끈 검표원", "tickets", 8, "pairUpgraded", "factor", 2],
-    ["rabbit-feast-regent", "餐车领班", "Dining Steward", "食堂車長", "식당차 주임", "yard", 8, "fullHouse", "final", 110],
-    ["rabbit-folded-ace", "折票引导员", "Ticket Folding Guide", "切符折り案内係", "접이표 안내원", "service", 6, "highFirst", "base", 25],
-    ["rabbit-teacup-juggler", "对杯乘务员", "Tea Attendant", "茶杯乗務員", "찻잔 승무원", "tickets", 6, "pairShort", "base", 19],
-    ["rabbit-stilt-step", "双步巡检员", "Stilt Inspector", "竹馬巡検員", "죽마 순찰원", "timetable", 8, "pair", "base", 10, ["pairRepeat", 7, 3]],
-    ["rabbit-pulley-artist", "滑轮信号员", "Pulley Signaller", "滑車信号係", "도르래 신호원", "yard", 6, "sameGroup", "base", 17],
-    ["rabbit-catwalk-understudy", "登车引导员", "Boarding Guide", "乗車案内係", "탑승 안내원", "track", 8, "run3", "base", 11, ["straight", 5, 4]],
-    ["rabbit-backdrop-rig", "帘索检修员", "Curtain Rigger", "幕索整備係", "막줄 정비원", "workshop", 9, "any", "redraw", 0, null, "runConnect"],
-    ["rabbit-stage-marks", "装车排位员", "Load Planner", "積込配置係", "적재 배치원", "yard", 9, "fullHouse", "factor", 4],
-    ["rabbit-trapdoor-hinge", "活板检修员", "Hatch Mechanic", "ハッチ整備員", "덮개 정비원", "yard", 11, "four", "times", 2],
-    ["rabbit-curtain-flyer", "首班售票员", "Departure Clerk", "始発出札係", "첫차 매표원", "treasury", 6, "formedLast", "coins", 1],
-    ["rabbit-final-bow", "末班车掌", "Final Conductor", "最終便車掌", "막차 차장", "service", 6, "last", "base", 21],
-    ["rabbit-poor-purse", "零钱保管员", "Change Keeper", "釣銭管理係", "거스름돈 관리원", "treasury", 9, "formedFirst", "coins", 4],
-    ["rabbit-fare-beads", "票珠会计", "Abacus Clerk", "算盤会計係", "주판 회계원", "treasury", 6, "pairFirst", "coins", 2],
-    ["rabbit-closed-drawer", "票柜检修员", "Drawer Mechanic", "出札庫整備員", "매표함 정비원", "workshop", 7, "any", "redraw", 0, null, "pairLow"],
-    ["rabbit-ticket-verifier", "蓝手套检票员", "Blue-gloved Inspector", "青手袋検札員", "푸른 장갑 검표원", "tickets", 8, "pairAndRun", "factor", 1],
-    ["rabbit-clipped-coupon", "齿票验印员", "Punch Inspector", "切符穴検査係", "승차권 펀치 검표원", "tickets", 6, "pairLow", "base", 17],
-    ["rabbit-ready-register", "预检登记员", "Precheck Clerk", "事前検査記録係", "사전 검사 기록원", "yard", 6, "groupFirst", "base", 29],
-    ["rabbit-paper-deposit", "铁柜存票员", "Vault Clerk", "金庫出札係", "금고 매표원", "treasury", 7, "runFirst", "coins", 1],
-    ["rabbit-second-clerk", "并桌账房", "Joint Bookkeeper", "共同帳簿係", "공동 장부원", "timetable", 10, "formed", "base", 12, ["formed", 8, 4]],
-    ["rabbit-margin-recorder", "里程记账员", "Mileage Clerk", "走行記録係", "주행 거리 기록원", "treasury", 8, "levelFirst", "coins", 1],
-    ["rabbit-rounding-change", "清账员", "Settlement Clerk", "精算係", "정산원", "treasury", 7, "last", "coins", 1],
-    ["rabbit-red-milepost", "道钉巡检员", "Track Inspector", "線路点検員", "선로 점검원", "tickets", 6, "pairShort", "final", 55],
-    ["rabbit-reed-pier", "渡口引灯员", "Pier Lamplighter", "渡し場の灯係", "나루 등불지기", "service", 6, "changed", "final", 65],
-    ["rabbit-millstone-grip", "晨程路标员", "Milepost Keeper", "朝便の道標係", "새벽 이정표지기", "track", 7, "runFirst", "base", 24],
-    ["rabbit-long-arc", "拱桥测量员", "Arch Surveyor", "アーチ橋測量員", "아치교 측량원", "track", 9, "run4", "factor", 1, ["run4", 3, 1]],
-    ["rabbit-wet-shoe", "桥尺检修员", "Gauge Mechanic", "橋尺整備員", "다리 게이지 정비원", "workshop", 7, "any", "redraw", 0, null, "gap"],
-    ["rabbit-fog-pillar", "雾线信号员", "Fog Signaller", "霧線信号係", "안개선 신호원", "timetable", 6, "repeat", "base", 13],
-    ["rabbit-stone-tapper", "敲钟领班", "Bell Foreman", "鐘打ち班長", "종지기 반장", "service", 6, "fourCards", "base", 20],
-    ["rabbit-bridge-caretaker", "桥阶养护员", "Bridge Caretaker", "橋段保守係", "교량 계단 관리원", "track", 6, "run3", "base", 16],
-    ["rabbit-latch-keeper", "终门看守", "Gatekeeper", "終点門番", "종착문 문지기", "service", 9, "fiveCards", "base", 28],
-    ["rabbit-carry-stretcher", "担灯领运员", "Rail Porter", "提灯荷役係", "등불 운반원", "service", 8, "pairAndRun", "final", 95],
-    ["rabbit-star-brayer", "星印滚版员", "Star Printer", "星印印刷係", "별 인장 인쇄원", "timetable", 8, "level", "base", 14, ["level", 6, 3]],
-    ["rabbit-seal-reader", "拓本查验员", "Rubbing Examiner", "拓本検査係", "탁본 검사원", "workshop", 8, "any", "redraw", 0, null, "twoPair"],
-    ["rabbit-gilded-blank", "金箔检票员", "Gilt Inspector", "金箔検札員", "금박 검표원", "service", 5, "fourCards", "final", 60],
-    ["rabbit-twin-engraving", "双纹刻票员", "Twin Engraver", "双紋彫刻係", "쌍무늬 조각원", "timetable", 6, "pairRepeat", "base", 16],
-    ["rabbit-full-press", "压票领班", "Press Foreman", "切符プレス班長", "승차권 압인 반장", "yard", 8, "groupUpgraded", "factor", 2],
-    ["rabbit-side-wax", "翻版印务员", "Reprint Clerk", "刷り直し印刷係", "재인쇄 담당원", "timetable", 8, "repeat", "final", 60, ["repeat", 6, 10]],
-    ["rabbit-polish-cloth", "徽章抛光员", "Badge Polisher", "徽章磨き係", "휘장 광택원", "tickets", 6, "pairHigh", "base", 19],
-    ["rabbit-small-boss", "双印钳工", "Twin-die Fitter", "双型仕上げ工", "쌍금형 조립공", "tickets", 7, "twoPair", "base", 22],
-    ["rabbit-warm-die", "热模检修员", "Die Mechanic", "熱型整備員", "가열 금형 정비원", "workshop", 8, "any", "redraw", 0, null, "three"],
-    ["rabbit-reverse-foil", "备用印务员", "Reserve Printer", "控え印刷係", "예비 인쇄원", "service", 7, "high", "base", 11, ["changed", 5, 3]],
-    ["rabbit-penny-parity", "票珠助理", "Abacus Assistant", "算盤補助係", "주판 보조원", "treasury", 7, "groupFirst", "coins", 1],
-    ["rabbit-paper-nines", "透版排车员", "Stencil Planner", "型紙配車係", "형판 배차원", "workshop", 8, "any", "redraw", 0, null, "fullHouse"],
-    ["rabbit-square-table", "双格计数员", "Grid Clerk", "二枠集計係", "두 칸 집계원", "tickets", 7, "twoPair", "factor", 1],
-    ["rabbit-triad-notcher", "三联计票员", "Triplet Clerk", "三連切符係", "세 묶음 승차권원", "yard", 8, "three", "base", 20, ["three", 5, 3]],
-    ["rabbit-sideways-prime", "星线抄写员", "Star Scribe", "星路写字係", "별길 필경사", "track", 8, "runUpgraded", "final", 90],
-    ["rabbit-balanced-bracket", "双框排程员", "Bracket Planner", "双枠運行係", "쌍틀 운행 계획원", "service", 9, "pairAndRun", "factor", 3],
-    ["rabbit-last-decimal", "开班读表员", "Gauge Reader", "始業計器読取係", "개통 계기 판독원", "timetable", 8, "levelFirst", "base", 23, ["level", 5, 2]],
-    ["rabbit-number-spokes", "轮轴校准员", "Axle Calibrator", "輪軸調整係", "차축 조정원", "tickets", 5, "pair", "factor", 1],
-    ["rabbit-mirror-pair", "镜台校验员", "Mirror Inspector", "鏡台検査係", "거울대 검사원", "tickets", 8, "pairUpgraded", "base", 23],
-    ["rabbit-carry-over", "复线记程员", "Route Recorder", "複線記録係", "복선 기록원", "timetable", 9, "straightRepeat", "factor", 4],
-  ];
+  const commonJs = typeof module === 'object' && module.exports;
+  const roster = root.BurrowRabbitRoster || (commonJs ? require('./rabbits-roster.js') : []);
 
   const signatureIds = new Set([
     'rabbit-cellar-ember', 'rabbit-pocket-flap', 'rabbit-middle-folio', 'rabbit-backdrop-rig',
     'rabbit-trapdoor-hinge', 'rabbit-poor-purse', 'rabbit-second-clerk', 'rabbit-latch-keeper',
+    'rabbit-folded-ace', 'rabbit-balanced-bracket', 'rabbit-gallery-three',
   ]);
-  const textTable = families.map(row => row.slice(1, 5));
-  const groupIndex = Object.fromEntries(families.map(([id, name, , , , art]) => [id, Object.freeze({ id, name, art })]));
-  const list = Object.freeze(roster.map(([id, name, en, ja, ko, family, price, trigger, lane, value, train, seekRule]) => {
+  const textTable = [...mechanicTerms, ...families.flatMap(row => [row.slice(1, 5), row[7]])];
+  const groupIndex = Object.fromEntries(families.map(([id, name, , , , art, focus, [description]]) => [
+    id, Object.freeze({ id, name, art, focus: Object.freeze(focus), description }),
+  ]));
+  const list = Object.freeze(roster.map(([id, name, en, ja, ko, family, price, trigger, lane, value, train, seekRule, mechanic]) => {
     const signature = signatureIds.has(id);
-    const text = descriptions(trigger, lane, value, train, seekRule, signature);
+    const searchGrowth = train?.[3];
+    const custom = mechanics[mechanic];
+    const text = typeof custom?.text === 'function' ? custom.text(value)
+      : custom?.text || descriptions(trigger, lane, value, train, seekRule, signature);
+    const special = lane === 'utility' ? mechanic : null;
+    const rule = JSON.stringify({ trigger, lane, value, ...(train && { growth: train.slice(0, 3) }), ...(searchGrowth && { searchGrowth }),
+      ...(seekRule && { seek: seekRule }), ...(mechanic && { mechanic }), ...(special && { special }) }, null, 2);
     textTable.push([name, en, ja, ko], text);
     const entry = {
-      id, name, family, price, trigger, lane, description: text[0], art: groupIndex[family].art,
+      id, name, family, price, trigger, lane, power: value, description: text[0], art: groupIndex[family].art,
       ...(signature && { signature }),
-      sourceCode: JSON.stringify({ trigger, lane, value, ...(train && { growth: train }), ...(seekRule && { seek: seekRule }) }, null, 2),
+      ...(searchGrowth && { searchGrowth }),
+      ...(mechanic && { mechanic }), ...(special && { special }),
+      ...(custom?.term && { term: custom.term, comparisonVersion: 2 }),
+      sourceCode: custom?.amount ? `${rule}\n\n${conditions[trigger][0].toString()}\n\n${custom.amount.toString()}` : rule,
       points(context) {
-        if (lane === 'redraw' || !matches(trigger, context)) return 0;
-        return value + (train ? (context.growth || 0) * train[2] : 0);
+        if (lane === 'redraw' || special || !matches(trigger, context)) return 0;
+        return custom?.amount ? custom.amount(context, value) : value + (train ? (context.growth || 0) * train[2] : 0);
       },
     };
     if (train) {
       entry.growthCap = train[1];
-      entry.grow = context => Number(matches(train[0], context));
+      entry.growthStep = train[2];
+      entry.grow = context => Number(matches(train[0], context)) + Number(Boolean(searchGrowth && context.searchedScoring && matches(searchGrowth, context)));
     }
-    if (seekRule) entry.seek = kept => seekRules[seekRule][0](rankCounts(kept));
+    if (seekRule === 'flush') entry.seekCard = seekFlush;
+    else if (seekRule) entry.seek = kept => seekRules[seekRule][0](rankCounts(kept));
     return Object.freeze(entry);
   }));
   const byId = Object.freeze(Object.fromEntries(list.map(rabbit => [rabbit.id, rabbit])));

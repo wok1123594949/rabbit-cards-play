@@ -4,8 +4,10 @@
 }
 
 .ticket-score .score-flame {
-  --fire-opacity: .56;
-  --ember-light: #a85025;
+  --fire-opacity: .47;
+  --ember-light: #c36c2c;
+  --lamp-orange: #e69b59a8;
+  --lamp-edge: #f2b86258;
   position: absolute;
   left: 50%;
   bottom: 17%;
@@ -15,15 +17,17 @@
   height: clamp(48px, 7vw, 85px);
   pointer-events: none;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at 50% 70%, #f6b14f73, #e4a2492b 54%, transparent 75%);
+  background: radial-gradient(ellipse at 50% 74%, var(--lamp-orange), var(--lamp-edge) 45%, transparent 76%);
 }
 
 .ticket-score .score-flame[data-heat="great"],
 .ticket-score .score-flame[data-heat="clear"] { display: block; }
 
 .ticket-score .score-flame[data-heat="clear"] {
-  --fire-opacity: .79;
-  --ember-light: #b7691e;
+  --fire-opacity: .72;
+  --ember-light: #aa6329;
+  --lamp-orange: #ffc483c5;
+  --lamp-edge: #eda95e63;
 }
 
 .score-flame::before,
@@ -43,7 +47,7 @@
   clip-path: polygon(55% 0, 63% 18%, 65% 33%, 76% 49%, 81% 34%, 91% 51%, 100% 70%,
     92% 86%, 74% 96%, 53% 100%, 28% 96%, 12% 86%, 3% 72%, 5% 55%, 17% 38%, 23% 56%,
     34% 48%, 35% 31%, 43% 14%);
-  background: linear-gradient(177deg, #c26b32 0, #e49041 43%, #f0b250 72%, #f9d17a 100%);
+  background: linear-gradient(175deg, #ad582d 0, #d9823f 42%, #f3b666 76%, #ffe1a1);
   transform: rotate(-21deg) scaleX(.87);
   animation: score-fire-main 890ms cubic-bezier(.37, .04, .47, .98) infinite alternate;
 }
@@ -55,7 +59,7 @@
   border-radius: 17% 82% 40% 61% / 28% 82% 19% 72%;
   clip-path: polygon(32% 0, 49% 29%, 61% 53%, 75% 41%, 92% 65%, 91% 82%, 72% 96%, 42% 100%,
     12% 90%, 3% 71%, 12% 52%, 30% 33%);
-  background: linear-gradient(180deg, #f2ab52 0, #ffd783 46%, #fff1a9 100%);
+  background: linear-gradient(176deg, #e89a49 0, #ffc979 45%, #fff0be);
   transform: rotate(17deg) scaleX(.96);
   animation: score-fire-heart 700ms cubic-bezier(.32, .01, .6, .99) infinite alternate;
 }
@@ -105,6 +109,16 @@
   0%, 100% { opacity: 0; }
   29% { opacity: .54; }
   100% { transform: translate(var(--ember-drift), var(--ember-rise)) scale(.45); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ticket-score .score-flame[data-heat] { animation: headlamp-ignite .49s cubic-bezier(.2,.66,.39,1) both; }
+
+  @keyframes headlamp-ignite {
+    0% { opacity: 0; transform: translateX(-50%) scale(.68, .48); }
+    43% { opacity: .96; transform: translateX(-50%) scale(1.08, 1.08); }
+    100% { opacity: 1; transform: translateX(-50%) scale(1); }
+  }
 }
 
 @media (max-width: 650px) {

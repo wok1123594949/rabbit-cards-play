@@ -6,19 +6,24 @@
   const releaseEase = 'cubic-bezier(.3, .02, .5, .96)';
   const settleEase = 'cubic-bezier(.18, .76, .25, 1)';
   const CARD_CONTACT = 0.79;
-  const MAX_TALLY_PAUSE = 1010;
-  const RESULT_DWELL = 410;
+  const PLAY_SPACING = 125;
+  const DRAW_SPACING = 105;
+  const MAX_TALLY_PAUSE = 2660;
+  const RESULT_DWELL = 740;
+  const ORDINARY_PAUSES = [188, 152, 127, 112, 100, 90, 82, 75, 70, 65, 62];
   const beatKinds = new Set([
     'base', 'study', 'card', 'companion', 'seal', 'stage', 'bell', 'multiply', 'stageTotal', 'markBase', 'markCoins',
     'planetBase', 'planetFactor', 'finishBase', 'finishFactor', 'finishFinal', 'scoreFloor',
-    'companionFactor', 'companionFinal', 'companionCoins',
-    'setBase', 'setFactor', 'setFinal', 'setCoins',
+    'companionFactor', 'companionFinal', 'companionCoins', 'companionGrowth', 'companionUtility',
+    'setBase', 'setFactor', 'setTimes', 'setFinal', 'setCoins', 'skipBonus',
   ]);
-  const emphaticKinds = new Set(['bell', 'multiply', 'stageTotal']);
+  const emphaticKinds = new Set(['bell', 'multiply', 'setTimes', 'stageTotal']);
   const dealing = new Map();
+  const dealTimers = new Set();
   const discarding = new Map();
   const tapping = new Map();
   let settlement = null;
+  let dealSequence = 0;
 
   function cardsIn(container) {
     return Array.from(container?.children ?? container ?? []).filter(node => node.dataset?.card);
@@ -60,6 +65,24 @@
     if (!animation) return;
     animations.delete(node);
     animation.cancel();
+  }
+
+  function stopDealing() {
+    dealSequence++;
+    for (const timer of dealTimers) clearTimeout(timer);
+    dealTimers.clear();
+    stopAnimations(dealing);
+  }
+
+  function onContact(animations, node, time, enqueue, arrive) {
+    const flight = animations.get(node);
+    function cue() {
+      if (animations.get(node) !== flight || flight.playState === 'paused') return;
+      const elapsed = flight.currentTime;
+      if (Number.isFinite(elapsed) && elapsed < time) enqueue(Math.max(8, time - elapsed), cue);
+      else if (visibleForLanding(node)) arrive();
+    }
+    enqueue(time, cue);
   }
 
   function animate(animations, node, keyframes, options, cleanup) {
@@ -111,40 +134,73 @@
       opacity: 1, offset: 0.52, easing: settleEase,
     };
     const contact = {
-      translate: point(overshootX, overshootY), rotate: `${-turn * 0.20}deg`, scale: '1.036 0.976',
+      translate: point(overshootX, overshootY), rotate: `${-turn * 0.20}deg`, scale: fromDeck ? '1.036 0.976' : '1.055 0.958',
       opacity: 1, offset: CARD_CONTACT, easing: settleEase,
     };
-    return animate(animations, node, [
-      { ...start, opacity: fromDeck ? 0 : 1, easing: releaseEase }, flight, contact, { ...end, opacity: 1 },
-    ], { duration, delay, fill: 'backwards' });
+    const frames = [
+      { ...start, rotate: fromDeck ? start.rotate : '0deg', opacity: fromDeck ? 0 : 1, easing: releaseEase },
+      flight, contact, { ...end, opacity: 1 },
+    ];
+    if (fromDeck) {
+      // A queued draw occupies its slot without accepting clicks before it leaves the deck.
+      frames[0].visibility = 'hidden';
+      frames[1].visibility = 'visible';
+    } else {
+      frames.splice(3, 0, { translate: point(overshootX * -.22, -1.8), rotate: `${turn * .09}deg`, scale: '0.995 1.012', offset: .91, easing: 'ease-out' });
+    }
+    return animate(animations, node, frames, { duration, delay, fill: 'backwards' });
   }
 
   function offsetBox(box, x, y, scale) {
     return { ...box, left: box.left + x, top: box.top + y, width: box.width * scale, height: box.height * scale };
   }
 
-  function deal(oldBoxes, nodesInHand, deck, { incomingDelay = 0 } = {}) {
-    stopAnimations(dealing);
+  function deal(oldBoxes, nodesInHand, deck, { incomingDelay = 0, land } = {}) {
+    stopDealing();
     stopAnimations(tapping);
-    if (reducedMotion?.matches) return;
-    const deckBox = rect(deck?.querySelector?.('.deck-stack') || deck);
     const moves = cardsIn(nodesInHand).map(node => ({ node, from: oldBoxes?.get(node.dataset.card), to: rect(node) }));
-    const startDelay = Number.isFinite(incomingDelay) ? Math.max(0, Math.min(800, incomingDelay)) : 0;
-    let entering = 0;
-    for (const { node, from, to } of moves) {
-      if (!to) continue;
-      if (from) {
-        const { x, y } = displacement(from, to);
-        const shift = Math.abs(x) + Math.abs(y);
-        const resize = Math.abs(from.width - to.width) + Math.abs(from.height - to.height);
-        if (shift + resize >= 0.8) flip(dealing, node, from, to, { duration: 210 });
-      } else {
-        const source = deckBox || offsetBox(to, 22, -20, 0.82);
-        const direction = source.left > to.left ? 1 : -1;
-        flip(dealing, node, source, to, { duration: 290, delay: startDelay + entering * 24, turn: direction * (9 + entering % 3), path: 'draw' });
-        entering++;
-      }
+    const arrivals = moves.filter(move => move.to && !move.from);
+    const sequence = dealSequence;
+    function fallbackLanding() {
+      if (!land) return;
+      queueMicrotask(() => {
+        if (sequence !== dealSequence) return;
+        const index = arrivals.findIndex(({ node }) => visibleForLanding(node));
+        if (index !== -1) land(index);
+      });
     }
+    if (reducedMotion?.matches) {
+      fallbackLanding();
+      return;
+    }
+    const deckBox = rect(deck?.querySelector?.('.deck-stack') || deck);
+    const startDelay = Number.isFinite(incomingDelay) ? Math.max(0, Math.min(800, incomingDelay)) : 0;
+    for (const { node, from, to } of moves) {
+      if (!from || !to) continue;
+      const { x, y } = displacement(from, to);
+      const shift = Math.abs(x) + Math.abs(y);
+      const resize = Math.abs(from.width - to.width) + Math.abs(from.height - to.height);
+      if (shift + resize >= 0.8) flip(dealing, node, from, to, { duration: 210 });
+    }
+    let flights = 0;
+    for (const [index, { node, to }] of arrivals.entries()) {
+      const source = deckBox || offsetBox(to, 22, -20, .82);
+      const direction = source.left > to.left ? 1 : -1;
+      const duration = 270 - Math.min(36, index * 6);
+      const delay = startDelay + index * DRAW_SPACING;
+      if (!flip(dealing, node, source, to, { duration, delay, turn: direction * (9 + index % 3), path: 'draw' })) continue;
+      flights++;
+      if (land) onContact(dealing, node, delay + duration * CARD_CONTACT, scheduleDeal, () => land(index));
+    }
+    if (!flights) fallbackLanding();
+  }
+
+  function scheduleDeal(time, run) {
+    const timer = setTimeout(() => {
+      dealTimers.delete(timer);
+      run();
+    }, time);
+    dealTimers.add(timer);
   }
 
   function clearDiscard() {
@@ -241,13 +297,13 @@
 
   function cancel() {
     cancelSettlement();
-    stopAnimations(dealing);
+    stopDealing();
     stopAnimations(tapping);
     clearDiscard();
   }
 
   function resetViewportTracks() {
-    stopAnimations(dealing);
+    stopDealing();
     stopAnimations(tapping);
     clearDiscard();
     if (settlement) {
@@ -264,35 +320,58 @@
     active.timers.add(timer);
   }
 
-  function pauseAfter(previous, next) {
-    if (previous.kind === 'multiply') return 154;
-    if (next.kind === 'stageTotal') return 136;
-    if (next.kind === 'multiply') return 109;
-    if (emphaticKinds.has(previous.kind)) return 111;
-    if (previous.kind === 'base' || previous.kind === 'study') return 68;
-    if (previous.kind === 'card' && next.kind === 'card') return 62;
-    return 78;
+  function tallyPauses(beats) {
+    let ordinary = 0;
+    let multipliers = 0;
+    const gaps = beats.slice(0, -1).map(previous => {
+      if (previous.kind === 'setTimes') {
+        const burst = multipliers > 0 || (previous.before > 0 && previous.after >= previous.before * 4);
+        multipliers++;
+        return { fixed: burst ? 340 : 300, flexible: 0 };
+      }
+      if (previous.operation === 'multiply') return { fixed: multipliers++ ? 260 : 305, flexible: 0 };
+      if (previous.kind === 'multiply') return { fixed: 235, flexible: 0 };
+
+      const index = Math.min(ordinary++, ORDINARY_PAUSES.length - 1);
+      const minimum = previous.kind.startsWith('set') ? 140 : previous.kind === 'companionGrowth' ? 110 : 62;
+      const delay = Math.max(minimum, ORDINARY_PAUSES[index]);
+      const fixed = index < 2 ? delay : Math.max(minimum, delay - 24);
+      return { fixed, flexible: delay - fixed };
+    });
+    const fixed = gaps.reduce((total, gap) => total + gap.fixed, 0);
+    const flexible = gaps.reduce((total, gap) => total + gap.flexible, 0);
+    const pace = Math.min(1, Math.max(0, MAX_TALLY_PAUSE - fixed) / (flexible || 1));
+    return gaps.map(gap => gap.fixed + gap.flexible * pace);
   }
 
-  function settle({ from, played, trace, targets, land, step, done }) {
+  function settle({ from, played, trace, targets, land, impact, step, done, dwell = RESULT_DWELL }) {
     cancelSettlement();
     clearDiscard();
     const active = { animations: new Map(), timers: new Set(), landingEnabled: true };
     settlement = active;
     const cards = cardsIn(played);
-    const beats = (trace ?? []).filter(entry => entry.status === 'applied' && beatKinds.has(entry.kind));
+    const scoringCards = cards.filter(node => node.dataset.nonScoring === undefined);
+    const beats = (trace ?? []).filter(entry => entry.status === 'applied' && beatKinds.has(entry.kind) &&
+      !(entry.kind === 'companionUtility' && entry.unit === '枚'));
     let cardIndex = 0;
 
     function beat(entry, index, visual) {
       if (settlement !== active) return;
-      const card = entry.kind === 'card' ? cards[cardIndex++] : null;
+      let card = null;
+      if (entry.kind === 'card') {
+        card = entry.cardId ? scoringCards.find(node => node.dataset.card === entry.cardId) : scoringCards[cardIndex];
+        cardIndex++;
+      }
       let anchor = null;
       if (visual) {
         const target = targets?.(entry) || null;
         if (settlement !== active) return;
-        anchor = card || target;
-        if (card) pulse(active.animations, card, false, true);
-        if (target && target !== card) pulse(active.animations, target, emphaticKinds.has(entry.kind));
+        const actors = Array.isArray(target) ? target.filter(Boolean) : target ? [target] : [];
+        anchor = card || actors[0] || null;
+        const emphasis = emphaticKinds.has(entry.kind) || entry.operation === 'multiply';
+        for (const node of new Set([card, ...actors])) {
+          if (node) pulse(active.animations, node, emphasis, node === card);
+        }
       }
       step?.(entry, index, anchor);
     }
@@ -321,45 +400,49 @@
 
     const landings = cards.map(node => ({ node, to: rect(node), from: from?.get(node.dataset.card) }));
     let lastLanding = 0;
+    let playedFlights = 0;
     for (const [index, { node, to, from: old }] of landings.entries()) {
       if (!to) continue;
       const source = old || offsetBox(to, 14, 20, 0.91);
       const { x, y } = displacement(source, to);
-      const delay = index * 21;
-      const duration = 310 + Math.min(26, Math.hypot(x, y) * 0.045);
+      const delay = playedFlights * PLAY_SPACING;
+      const duration = 310 + Math.min(26, Math.hypot(x, y) * 0.045) - playedFlights * 10;
       const turn = Math.abs(x) >= 5 ? (x > 0 ? 7 : -7) : (index % 2 ? 4 : -4);
       const started = flip(active.animations, node, source, to, {
         duration, delay, turn, path: 'play',
       });
       if (!started) continue;
+      playedFlights++;
       lastLanding = Math.max(lastLanding, delay + duration);
-      if (land) {
-        const flight = active.animations.get(node);
-        const contactTime = delay + duration * CARD_CONTACT;
-        const cue = () => {
-          if (!active.landingEnabled || active.animations.get(node) !== flight || flight.playState === 'paused') return;
-          const elapsed = flight.currentTime;
-          if (Number.isFinite(elapsed) && elapsed < contactTime) {
-            schedule(active, Math.max(8, contactTime - elapsed), cue);
-          } else if (visibleForLanding(node)) {
-            land(index);
-          }
-        };
-        schedule(active, contactTime, cue);
+      if (land || impact) {
+        onContact(active.animations, node, delay + duration * CARD_CONTACT, (time, run) => schedule(active, time, run), () => {
+          if (!active.landingEnabled) return;
+          land?.(index);
+          if (settlement === active) impact?.(node, index);
+        });
       }
     }
     if (!lastLanding && land) queueMicrotask(announceFallbackLanding);
 
-    const pauses = beats.slice(1).map((entry, index) => pauseAfter(beats[index], entry));
-    const pace = Math.min(1, MAX_TALLY_PAUSE / (pauses.reduce((sum, gap) => sum + gap, 0) || 1));
-    let time = lastLanding + 34;
-    for (const [index, entry] of beats.entries()) {
-      schedule(active, time, () => beat(entry, index, true));
-      time += (pauses[index] || 0) * pace;
+    const pauses = tallyPauses(beats);
+    const strong = beats.some(entry => entry.kind === 'setTimes' || entry.operation === 'multiply');
+    const minimumDwell = strong ? 820 : 700;
+    const resultDwell = Math.max(minimumDwell, Math.min(1050, Number.isFinite(dwell) ? dwell : RESULT_DWELL));
+    const settleStart = lastLanding + 34;
+
+    function advance(index) {
+      beat(beats[index], index, true);
+      if (settlement !== active) return;
+      if (index < pauses.length) schedule(active, pauses[index], () => advance(index + 1));
+      else schedule(active, resultDwell, finish);
     }
-    const duration = time + (beats.length ? RESULT_DWELL : 0);
-    schedule(active, duration, finish);
-    return duration;
+
+    if (!beats.length) {
+      schedule(active, settleStart, finish);
+      return settleStart;
+    }
+    schedule(active, settleStart, () => advance(0));
+    return settleStart + pauses.reduce((total, gap) => total + gap, 0) + resultDwell;
   }
 
   globalThis.addEventListener?.('resize', resetViewportTracks, { passive: true });

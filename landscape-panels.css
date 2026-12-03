@@ -9,17 +9,19 @@
 
   .play-area.is-market .loadout {
     --loadout-card-width: clamp(24px, calc((100cqw - 15px) / 6), clamp(37px, 11dvh, 52px));
-    --loadout-art-height: clamp(25px, 8dvh, 37px);
     flex-wrap: nowrap;
     column-gap: 5px;
   }
 
   .play-area.is-market .loadout .loadout-group:not([hidden]) { flex-shrink: 0; }
 
+  .play-area .loadout .loadout-group :is(.crew-card, .fortune-slot) {
+    width: min(var(--loadout-card-width), clamp(29px, 11dvh, 54px));
+  }
 
   #market-host {
-    --market-card-width: clamp(49px, 10vw, 93px);
-    --market-card-height: clamp(44px, 16dvh, 86px);
+    --market-card-width: clamp(36px, 13.5dvh, 65px);
+    --pack-face-width: clamp(41px, 16.7dvh, 78px);
     --market-gap: clamp(6px, 1vw, 10px);
     --market-card-gap: clamp(3px, .55vw, 5px);
     min-block-size: 0;
@@ -42,7 +44,6 @@
   #market-content .market-shelf { margin-block: 5px 4px; }
   #market-content .market-category { gap: 3px; }
   #market-content .market-category-title { gap: 5px; font-size: clamp(11px, 2.1vw, 14px); }
-  #market-content .market-card { touch-action: pan-y; }
   #market-content .market-price { padding: 1px 4px; font-size: 11px; }
 
   #market-content .shop-actions {
@@ -69,9 +70,7 @@
 
   #market-content .market-pack { padding: 5px; }
   #market-content .market-pack-title { margin-block-end: 4px; font-size: 17px; }
-  #market-content .market-pack .oracle-rack { gap: 4px; }
-  #market-content .market-pack .pack-card { padding: 4px; }
-  #market-content .market-pack :is(.oracle-art,.offer-art) { height: clamp(44px, 17dvh, 76px); }
+  #market-content .market-pack .oracle-rack { gap: 7px; }
   #market-content .market-pack-actions { margin-block-start: 4px; }
 
   .purchase-zone {
@@ -132,9 +131,11 @@
   #modal .catalog-tabs { gap: 3px; margin-block-end: 5px; }
   #modal .catalog-tabs .utility,
   #modal .catalog-pagination .utility { min-block-size: 34px; padding: 3px 6px; line-height: 1.15; }
+  #modal .catalog-tabs .utility { min-block-size: 31px; padding-inline: 4px; font-size: .75rem; }
   #modal .catalog-filters { gap: 4px; }
   #modal .catalog-filters .utility { min-block-size: 34px; font-size: 16px; }
   #modal .catalog-pagination { margin-block: 4px 5px; }
+  #modal .catalog-family-guide { margin-block-end: 5px; }
   #modal .catalog-gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px),1fr)); gap: 5px; }
   #modal .catalog-gallery .catalog-card-front { gap: 4px; padding: 4px; }
   #modal .catalog-gallery .catalog-card-name { font-size: 13px; }
@@ -181,7 +182,7 @@
   #sale-zone .sale-zone-name,
   #sale-zone .sale-zone-refund { font-size: 12px; }
   #sale-zone .sale-zone-refund { padding: 3px 5px; }
-  .sale-ghost { inline-size: 62px; grid-template-rows: 46px auto; }
+  .sale-ghost { --sale-ghost-art-height: 46px; inline-size: 62px; }
 }
 
 @media (orientation: landscape) and (max-height: 330px) {
@@ -189,6 +190,23 @@
   #market-content .shop-actions > button,
   #market-content .market-pack-actions > button { min-block-size: 28px; padding-block: 2px; }
   #market-content .market-pack-title { font-size: 15px; }
+
+  @container (min-width: 326px) and (max-width: 390px) {
+    #market-content .market-shelf:has(> .market-stock):has(> .market-extras) {
+      grid-template-columns: minmax(0, 7fr) minmax(76px, 2fr);
+      gap: 5px;
+    }
+    #market-content .market-shelf.has-two-pack-kinds:has(> .market-stock) {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    }
+    #market-content .market-shelf.has-two-pack-kinds .market-extras { gap: 3px; }
+    #market-content .market-shelf.has-two-pack-kinds .market-extras .market-category-title { font-size: 10px; }
+    html:not(:lang(zh)) #market-content .market-extras .market-category-full { display: none; }
+    html:not(:lang(zh)) #market-content .market-extras .market-category-compact { display: inline; }
+    #market-content .market-shelf .market-stock { gap: 5px; }
+    #market-content .market-category-title { min-block-size: 2.25em; align-items: center; }
+    #market-content .market-category-title::after { display: none; }
+  }
 }
 
 .help-steps {

@@ -1,6 +1,5 @@
 .market-host {
-  --market-card-width: clamp(65px, 9vw, 112px);
-  --market-card-height: clamp(76px, 13.5dvh, 123px);
+  --market-card-width: clamp(53px, 7vw, 90px);
   --market-gap: clamp(8px, 1.2vw, 17px);
   --market-card-gap: clamp(4px, .55vw, 8px);
   container-type: inline-size;
@@ -56,6 +55,8 @@
   border-block-start: 1px solid #a68b555d;
 }
 
+.market-category-compact { display: none; }
+
 #market-content .market-category-cards {
   display: grid;
   grid-template-columns: repeat(var(--market-category-size, 1), minmax(0, var(--market-card-width)));
@@ -69,7 +70,7 @@
   place-items: center;
   inline-size: 100%;
   min-inline-size: 0;
-  block-size: var(--market-card-height);
+  aspect-ratio: 5 / 7;
   padding: 0;
   appearance: none;
   border: 0;
@@ -82,8 +83,15 @@
   -webkit-user-select: none;
 }
 
-#market-content .market-card > .offer-art,
-.purchase-ghost-art > .offer-art,
+#market-content .market-card > .market-prop-face,
+.purchase-ghost-art > .prop-card-face {
+  --prop-card-size: 100%;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
 .purchase-ghost-art > img {
   display: block;
   inline-size: 100%;
@@ -94,25 +102,15 @@
   border: 1px solid #897a536e;
   border-radius: 5px;
   background: radial-gradient(ellipse, #384b38, #182f24 82%);
-  object-fit: cover;
-  object-position: 50% 40%;
-  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: center;
   pointer-events: none;
   -webkit-user-drag: none;
 }
 
-#market-content .market-card > :is(.offer-art.prop-art, .offer-art.glyph),
-.purchase-ghost-art > :is(.prop-art, .glyph),
-#market-content .market-card > .offer-art[src^="assets/final-companion-"],
-.purchase-ghost-art > img[src^="assets/final-companion-"] {
-  object-fit: contain;
-  object-position: center;
-}
-
-#market-content .market-card > .offer-art.glyph,
-.purchase-ghost-art > .offer-art:not(img) {
-  display: grid;
-  place-items: center;
+#market-content .market-card[data-recommendation] > .market-prop-face {
+  outline: 1px solid #b4dfa8;
+  outline-offset: 1px;
 }
 
 #market-content .market-price,
@@ -121,6 +119,9 @@
   inset-inline-end: 3px;
   inset-block-end: 3px;
   max-inline-size: calc(100% - 6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 2px 5px;
   border-radius: 3px;
   background: #192b21ef;
@@ -131,8 +132,21 @@
   pointer-events: none;
 }
 
-#market-content .market-card:is(:hover, :focus-visible, [data-effect-pinned]) > .offer-art {
-  border-color: #d9b87e;
+#market-content .market-price::before,
+.purchase-ghost-price::before {
+  content: '';
+  inline-size: .62em;
+  block-size: .62em;
+  flex: none;
+  border: 1px solid #e6c47d;
+  border-radius: 50%;
+  background: #af8645;
+  box-shadow: inset 0 0 0 1px #745c33;
+}
+
+#market-content .market-card:is(:hover, :focus-visible, [data-effect-pinned]) > .market-prop-face {
+  outline: 1px solid #d9b87e;
+  outline-offset: 1px;
 }
 
 #market-content .market-card:focus-visible { outline-offset: 2px; }
@@ -142,7 +156,7 @@
   touch-action: pan-y;
 }
 
-#market-content .market-card[data-unaffordable] > .offer-art { filter: brightness(.79) saturate(.72); }
+#market-content .market-card[data-unaffordable] > .market-prop-face { filter: brightness(.79) saturate(.72); }
 #market-content .market-card[data-unaffordable] > .market-price { color: #d9c5a0; }
 #market-content .market-card[data-buy-dragging] { opacity: .42; }
 
@@ -184,24 +198,45 @@
   font: 750 clamp(18px, 2.5vw, 23px)/1.2 var(--serif);
 }
 
+.market-pack-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3px 10px;
+  flex-wrap: wrap;
+}
+
+.market-pack-kind {
+  color: #ead5a8;
+  font: 750 clamp(10px, 1.2vw, 13px)/1.2 var(--sans);
+}
+
+.market-pack[data-pack-pool='planet'] .market-pack-kind { color: #c4d4f6; }
+.market-pack[data-pack-pool='mixed'] .market-pack-kind { color: #d5e6b6; }
+
 .market-pack .oracle-rack {
-  max-width: 640px;
-  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, var(--pack-face-width, clamp(64px, 10vw, 101px))));
+  justify-content: center;
+  gap: clamp(8px, 1.5vw, 16px);
   margin-inline: auto;
 }
 
 .market-pack .pack-card {
-  padding: 5px;
+  padding: 0;
   min-width: 0;
-  background: linear-gradient(148deg, #314a3a, #253b30 75%);
+  border: 0;
+  background: none;
 }
 
-.market-pack .oracle-art {
-  height: clamp(85px, 14vw, 148px);
-  aspect-ratio: auto;
-  background: #23392d;
-  object-fit: contain;
+.market-pack .pack-inspect { display: block; inline-size: 100%; }
+.market-pack .pack-prop-face { --prop-card-size: 100%; }
+.market-pack .pack-inspect > .pack-playing-face,
+.purchase-ghost-art > .pack-playing-face {
+  inline-size: 100%;
+  aspect-ratio: 5 / 7;
+  max-block-size: none;
 }
+.pack-playing-face { pointer-events: none; }
 
 .market-pack [data-pack-choice] { cursor: grab; touch-action: none; }
 .market-pack [data-pack-choice][data-buy-dragging] { opacity: .42; }
@@ -215,6 +250,32 @@
 }
 
 .market-pack-actions .utility { min-height: 35px; }
+
+.market-pack-guide {
+  flex: 1 1 75px;
+  align-self: center;
+  margin: 0 auto 0 0;
+  color: #f2ddb2;
+  font: 650 clamp(11px, 1.15vw, 13px)/1.25 var(--sans);
+  overflow-wrap: anywhere;
+}
+
+.play-area:has(#market-host:not([hidden]) .market-pack[data-pack-replacement]) #fortune-slots .fortune-slot[data-oracle] {
+  outline: 1px dashed #d5b477;
+  outline-offset: -2px;
+}
+
+.play-area:has(#market-host:not([hidden]) .market-pack[data-pack-replacement]) #fortune-slots .fortune-slot[data-oracle]:focus-visible {
+  outline: 2px solid #ffdf98;
+}
+
+#fortune-slots[data-pack-drop-active] .fortune-slot[data-oracle] { transform: none; }
+
+.play-area:has(#market-host:not([hidden]) .market-pack[data-pack-replacement]) #fortune-slots[data-pack-drop-active] .fortune-slot[data-drop-ready] {
+  outline: 2px solid #ffe89c;
+  outline-offset: 0;
+  box-shadow: 0 0 0 2px #d9a75291, 0 0 11px #f5be6477;
+}
 
 .purchase-zone {
   position: fixed;
@@ -288,9 +349,6 @@
 @media (max-width: 545px) {
   .market-host { --market-gap: 6px; --market-card-gap: 3px; padding: 7px; }
   #market-content .market-pack { padding: 7px; }
-  .market-pack .oracle-rack { gap: 4px; }
-  .market-pack .pack-card { padding: 3px; }
-  .market-pack .oracle-art { height: clamp(63px, 18vw, 85px); }
 }
 
 .loadout .crew-card {

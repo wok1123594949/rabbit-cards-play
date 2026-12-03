@@ -24,6 +24,45 @@
 .effect-tip .card-tip-effect + .card-tip-effect { margin-block-start: 2px; }
 .effect-tip .card-tip-effect .effect-description { display: inline; }
 
+.effect-tip { inset: 0 auto auto 0; }
+.effect-tip[data-inspection] {
+  max-block-size: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+
+.card-terms, .effect-tip .card-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.card-terms .card-term, .effect-tip .card-terms .card-term {
+  padding: 1px 5px;
+  border: 1px solid #7c916d;
+  border-radius: 4px;
+  background: #2c4738;
+  color: #f4e8c2;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.card-term-instruction { display: block; margin-block-start: 4px; color: #cbbf9f; }
+.card-term-details { margin-block-start: 5px; }
+.card-term-details > summary { cursor: pointer; color: #e2c998; font-size: 12px; }
+.card-term-details[open] > summary { margin-block-end: 4px; }
+.effect-tip .prop-tip-back { inline-size: clamp(44px, 14dvh, 76px); }
+.card-glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 10px; }
+.card-glossary dt { color: #f1dab1; font-weight: 700; }
+.card-glossary dd { margin: 0; }
+
+.hand [data-learner-card]:not(.selected) {
+  outline: 2px solid #fae1a1;
+  outline-offset: 2px;
+}
+
+
 .motion-point:is([data-kind="setBase"], [data-kind="setFactor"], [data-kind="setFinal"], [data-kind="setCoins"]) {
   color: #e3f7c8;
   border-color: #b0c791;

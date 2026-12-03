@@ -161,6 +161,7 @@
   border-radius: 6px;
   color: var(--ink);
   background: #162820;
+  pointer-events: none;
   box-shadow: 0 5px 16px #08130dbc;
   font-size: .83rem;
   line-height: 1.45;

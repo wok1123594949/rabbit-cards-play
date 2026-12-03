@@ -1,0 +1,15 @@
+:root {
+  --prop-card-back: url("assets/ui-back.webp");
+  --prop-card-back-paper: #20372e;
+}
+
+.card-back {
+  background: var(--prop-card-back-paper) var(--prop-card-back) center / contain no-repeat;
+  border: 1px solid #a18b60;
+  border-radius: 5px;
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 477 / 640;
+}
+
+.card-back[hidden] { display: none; }

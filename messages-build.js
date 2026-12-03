@@ -1,5 +1,6 @@
 globalThis.BurrowMessageTables ??= [];
 globalThis.BurrowMessageTables.push([
+  ['调整出牌顺序可多得 {0} 分。拖动手牌可调整顺序。', 'Reordering these cards scores {0} more points. Drag the cards to adjust their order.', '出す順番を変えるとさらに {0} 点。札をドラッグして順番を調整できます。', '내는 순서를 바꾸면 {0}점을 더 얻습니다. 카드를 끌어 순서를 조정하세요.'],
   ['恰好打出三张牌且红黑两色都有，底分 +22。', 'Play exactly three cards including both colors for +22 base points.', '赤と黒を含む札をちょうど3枚出すと基礎点 +22。', '빨강과 검정을 모두 포함해 정확히 3장을 내면 기본 점수 +22.'],
   ['打出至少两张牌且点数都不超过 8 时，每张加 8 底分。', 'Play at least two cards, all ranked 8 or lower, for +8 base points per card.', '8以下の札だけを2枚以上出すと、1枚につき基礎点 +8。', '숫자가 모두 8 이하인 카드 2장 이상을 내면 장당 기본 점수 +8.'],
   ['换一种牌型且恰好打出两种花色时，每张加 6 底分。', 'Change the hand type and play exactly two suits for +6 base points per card.', '役を変え、ちょうど2種類のスートを出すと、1枚につき基礎点 +6。', '족보를 바꾸고 정확히 두 무늬를 내면 장당 기본 점수 +6.'],

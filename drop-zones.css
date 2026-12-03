@@ -38,7 +38,7 @@
 
 .deck-drop-row {
   display: grid;
-  grid-template-columns: repeat(13, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--suit-card-count, 13), minmax(0, 1fr));
   gap: clamp(2px, .55vw, 8px);
   min-width: 0;
 }
@@ -58,14 +58,14 @@
 }
 
 .deck-drop-card.red { color: #921e35; }
-.deck-drop-card:not([data-drop-eligible]) { opacity: .39; }
+.deck-drop-card:not([data-drop-eligible], [data-tarot-example]) { opacity: .39; }
 .deck-drop-card[data-drop-ready] {
   border-color: #72cfa7;
   background: #b8e4c9;
   box-shadow: 0 0 0 2px #5da987;
 }
 
-#hand[data-targeting] > .card:not([data-drop-eligible]) { opacity: .55; }
+#hand[data-targeting] > .card:not([data-drop-eligible], [data-tarot-example]) { opacity: .55; }
 #hand[data-targeting] > .card[data-drop-eligible] {
   outline: 2px solid #71ab90;
   outline-offset: -1px;
@@ -73,6 +73,28 @@
 #hand[data-targeting] > .card[data-drop-ready] {
   outline: 3px solid #8ddcba;
   box-shadow: 0 0 12px #76cfa1a0;
+}
+
+:is(.deck-drop-card, #hand .card)[data-tarot-example],
+#fortune-slots [data-tarot-pending] {
+  outline: 2px solid #93b8d3;
+  outline-offset: -2px;
+}
+
+.fortune-group { position: relative; }
+#tarot-hint {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 4px) 0 auto auto;
+  width: max-content;
+  max-width: min(56vw, 20rem);
+  padding: 4px 7px;
+  border: 1px solid #93b8d3;
+  border-radius: 4px;
+  background: #233b34;
+  color: #f5e4bd;
+  font: 700 clamp(11px, 2.3dvh, 16px)/1.2 var(--serif);
+  pointer-events: none;
 }
 
 .game:has(#deck-drop:not([hidden]), #hand[data-targeting]) #sale-zone {

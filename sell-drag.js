@@ -127,8 +127,11 @@
       ghost.inert = true;
       const art = document.createElement('span');
       art.className = 'sale-ghost-art';
-      const image = source.querySelector('img');
-      if (image?.complete && image.naturalWidth) {
+      const front = source.querySelector('.prop-card-face');
+      const image = front ? null : source.querySelector('img');
+      if (front) {
+        art.append(front.cloneNode(true));
+      } else if (image?.complete && image.naturalWidth) {
         const illustration = image.cloneNode(false);
         illustration.removeAttribute('id');
         illustration.alt = '';
@@ -142,7 +145,7 @@
         const card = source.getBoundingClientRect();
         const nameplate = source.querySelector('.loadout-card-name')?.getBoundingClientRect();
         const innerHeight = card.height - (source.offsetHeight - source.clientHeight);
-        const artHeight = image?.getBoundingClientRect().height || innerHeight - (nameplate?.height || 0);
+        const artHeight = (front || image)?.getBoundingClientRect().height || innerHeight - (nameplate?.height || 0);
         ghost.classList.add('crew-reorder-ghost');
         caption.hidden = !nameplate?.height;
         Object.assign(ghost.style, {

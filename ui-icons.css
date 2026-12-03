@@ -1,0 +1,107 @@
+:root { --ui-coin-icon: url("assets/ui-icon-coin.webp"); }
+
+.coin-wallet-icon,
+#coin-particles > i,
+#market-content .market-price::before,
+.purchase-ghost-price::before {
+  border: 0;
+  background: var(--ui-coin-icon) center / contain no-repeat;
+  box-shadow: none;
+}
+
+.coin-wallet-icon::after { content: none; }
+
+#market-content .market-price::before,
+.purchase-ghost-price::before {
+  inline-size: .76em;
+  block-size: .76em;
+}
+
+#menu-toggle { --control-art: url("assets/ui-icon-menu.webp"); }
+#catalog { --control-art: url("assets/ui-icon-catalog.webp"); }
+#menu-settlement { --control-art: url("assets/ui-icon-flame.webp"); }
+#audio { --control-art: url("assets/ui-icon-audio.webp"); }
+#sort-hand { --control-art: url("assets/ui-icon-settings.webp"); }
+#discard,
+#market-reroll { --control-art: url("assets/ui-icon-redraw.webp"); }
+#play,
+#market-content .shop-actions .button-primary { --control-art: url("assets/ui-icon-play.webp"); }
+#help,
+#tip-suggest { --control-art: url("assets/ui-icon-inspect.webp"); }
+#sale-title { --control-art: url("assets/ui-icon-punch.webp"); }
+
+:is(#menu-toggle, #catalog, #menu-settlement, #audio, #sort-hand, #discard,
+    #play, #help, #tip-suggest, #market-reroll, #sale-title),
+#market-content .shop-actions .button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  column-gap: 5px;
+}
+
+:is(#menu-toggle, #catalog, #menu-settlement, #audio, #sort-hand, #discard,
+    #play, #help, #tip-suggest, #market-reroll, #sale-title)::before,
+#market-content .shop-actions .button-primary::before {
+  content: '';
+  flex: none;
+  inline-size: var(--control-icon-size, 17px);
+  block-size: var(--control-icon-size, 17px);
+  background: var(--control-art) center / contain no-repeat;
+  pointer-events: none;
+}
+
+#menu-toggle { --control-icon-size: 16px; }
+#menu-toggle::after { margin-inline-start: 3px; }
+.menu-panel {
+  inline-size: max-content;
+  max-inline-size: min(17.5rem, calc(100vw - 32px));
+}
+.menu-panel .menu-record { overflow-wrap: anywhere; }
+.menu-panel :is(#catalog, #menu-settlement, #audio, #help) { justify-content: flex-start; }
+#audio[aria-pressed='false']::before { filter: grayscale(.9); opacity: .58; }
+#sale-title { justify-content: flex-start; }
+
+#deck-count { position: relative; }
+#deck-count::before {
+  content: '';
+  position: absolute;
+  inset-inline-end: calc(100% + 3px);
+  inset-block-start: 50%;
+  inline-size: 13px;
+  block-size: 13px;
+  transform: translateY(-50%);
+  background: url("assets/ui-icon-deck.webp") center / contain no-repeat;
+  pointer-events: none;
+}
+
+.loadout .loadout-group .fortune-slot.is-empty > .fortune-slot-glyph {
+  inline-size: clamp(15px, 34%, 23px);
+  aspect-ratio: 1;
+  background: url("assets/ui-icon-pouch.webp") center / contain no-repeat;
+}
+
+.fortune-group:has(.fortune-slot[data-kind='fortune']) .loadout-label h2::before,
+.catalog-tabs [data-catalog-category='fortunes']::before,
+#market-content .market-pack[data-pack-pool='fortune'] .market-pack-title::before {
+  content: '';
+  display: inline-block;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-inline-end: .32em;
+  vertical-align: -.12em;
+  background: url("assets/ui-icon-workshop.webp") center / contain no-repeat;
+  pointer-events: none;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  :is(#menu-toggle, #catalog, #menu-settlement, #audio, #sort-hand, #discard,
+      #play, #help, #tip-suggest, #market-reroll, #sale-title),
+  #market-content .shop-actions .button-primary {
+    --control-icon-size: 12px;
+    column-gap: 3px;
+  }
+
+  .play-area .hand-controls :is(#sort-hand, #tip-suggest, #discard, #play) { padding-inline: 4px; }
+  #deck-count::before { inline-size: 10px; block-size: 10px; }
+  .fortune-group:has(.fortune-slot[data-kind='fortune']) .loadout-label h2 { letter-spacing: .03em; }
+}
