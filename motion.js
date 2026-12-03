@@ -302,14 +302,10 @@
     clearDiscard();
   }
 
-  function resetViewportTracks() {
+  function resetViewportEffects() {
     stopDealing();
     stopAnimations(tapping);
     clearDiscard();
-    if (settlement) {
-      settlement.landingEnabled = false;
-      stopAnimations(settlement.animations);
-    }
   }
 
   function schedule(active, time, run) {
@@ -347,7 +343,7 @@
   function settle({ from, played, trace, targets, land, impact, step, done, dwell = RESULT_DWELL }) {
     cancelSettlement();
     clearDiscard();
-    const active = { animations: new Map(), timers: new Set(), landingEnabled: true };
+    const active = { animations: new Map(), timers: new Set() };
     settlement = active;
     const cards = cardsIn(played);
     const scoringCards = cards.filter(node => node.dataset.nonScoring === undefined);
@@ -384,7 +380,7 @@
     }
 
     function announceFallbackLanding() {
-      if (!land || settlement !== active || !active.landingEnabled) return;
+      if (!land || settlement !== active) return;
       const index = cards.findIndex(visibleForLanding);
       if (index !== -1) land(index);
     }
@@ -416,7 +412,6 @@
       lastLanding = Math.max(lastLanding, delay + duration);
       if (land || impact) {
         onContact(active.animations, node, delay + duration * CARD_CONTACT, (time, run) => schedule(active, time, run), () => {
-          if (!active.landingEnabled) return;
           land?.(index);
           if (settlement === active) impact?.(node, index);
         });
@@ -445,9 +440,11 @@
     return settleStart + pauses.reduce((total, gap) => total + gap, 0) + resultDwell;
   }
 
-  globalThis.addEventListener?.('resize', resetViewportTracks, { passive: true });
+  // Played cards follow their table slots when the browser viewport shifts.
+  // The app cancels the settlement explicitly when leaving the table.
+  globalThis.addEventListener?.('resize', resetViewportEffects, { passive: true });
   globalThis.addEventListener?.('scroll', clearDiscard, { passive: true });
-  globalThis.visualViewport?.addEventListener('resize', resetViewportTracks, { passive: true });
-  globalThis.visualViewport?.addEventListener('scroll', resetViewportTracks, { passive: true });
+  globalThis.visualViewport?.addEventListener('resize', resetViewportEffects, { passive: true });
+  globalThis.visualViewport?.addEventListener('scroll', clearDiscard, { passive: true });
   globalThis.BurrowMotion = Object.freeze({ capture, deal, discard, tap, settle, cancel });
 })();
