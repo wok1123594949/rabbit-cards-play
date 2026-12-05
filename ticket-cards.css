@@ -243,6 +243,22 @@ button.card[data-suit].selected,button.card[data-suit].selected:not(:disabled):h
   --enchantment-grain: repeating-linear-gradient(146deg,#aa70594d 0 1px,#fff4dd36 1px 3px,transparent 3px 5px);
 }
 
+.card[data-enhancement-style=relay-coat] {
+  --enchantment-rim: #894657;
+  --enchantment-edge: #67394b;
+  --enchantment-light: #fff1e1;
+  --enchantment-stock: #f2c5c0;
+  --enchantment-grain: repeating-linear-gradient(120deg, #8d4b6547 0 1px, transparent 1px 6px);
+}
+
+.card[data-enhancement-style=brake-shoe] {
+  --enchantment-rim: #336880;
+  --enchantment-edge: #304c63;
+  --enchantment-light: #edfaff;
+  --enchantment-stock: #b8dadd;
+  --enchantment-grain: repeating-linear-gradient(0deg, #3a6b853d 0 1px, transparent 1px 7px);
+}
+
 .card[data-suit][data-enhancement],
 button.card[data-suit][data-enhancement].selected,
 button.card[data-suit][data-enhancement].selected:not(:disabled):hover {

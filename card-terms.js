@@ -17,6 +17,10 @@
     [['留牌', 'Hold', '手札残し', '손패 유지'], ['只检查这手没有打出的手牌。', 'Checks only the cards still in hand after selection.', 'この手で出さずに残した札を確認します。', '이번에 내지 않고 손에 남겨 둔 카드만 확인합니다.']],
     [['找牌', 'Seek', '探札', '카드 찾기'], ['换牌时按条件从牌堆顶优先找牌。', 'During a redraw, look near the top of the deck for a match.', '引き直すとき、山札の上から条件に合う札を探します。', '교체할 때 덱 위쪽에서 조건에 맞는 카드를 찾습니다.']],
     [['每站一次', 'Once per Stop', '各駅1回', '역마다 1회'], ['能力在每个实际进站的站台最多生效一次。', 'The effect can trigger once at each stop you play.', 'プレイする駅ごとに1回まで発動します。', '플레이하는 역마다 한 번까지 발동합니다.']],
+    [['相邻点数', 'Adjacent Ranks', '隣り合うランク', '인접 숫자'], ['两对的点数相差 1，A 按 14 算。', 'The two pair ranks are one apart. Ace counts as 14.', 'ツーペアのランク差は1。Aは14として扱う。', '투페어 두 쌍의 숫자 차이가 1입니다. A는 14로 칩니다.']],
+    [['连号顺序', 'Consecutive Order', '連番順', '연속 순서'], ['按点数从低到高或从高到低依次出牌。A 可接 K 或取 1。', 'Play the ranks in consecutive ascending or descending order. Ace can follow King or count as 1.', 'ランクを昇順または降順の連番で出す。AはKの隣、または1として使える。', '숫자를 연속 오름차순 또는 내림차순으로 냅니다. A는 K 옆에 두거나 1로 쓸 수 있습니다.']],
+    [['计分牌附魔', 'Enchanted Scoring Cards', '付与効果のある得点札', '강화된 득점 카드'], ['只统计参与计分且带有牌纹、工艺或灯印的牌。', 'Counts scoring cards with a mark, finish or Lantern Seal.', '得点対象で模様・仕上げ・灯印のある札を数える。', '득점하는 카드 중 문양, 마감 또는 등불 인장이 있는 카드만 셉니다.']],
+    [['J、Q、K、A', 'J, Q, K, A', 'J・Q・K・A', 'J, Q, K, A'], ['只统计实际计分的 J、Q、K、A，每种点数最多算一次。', 'Counts scoring ranks among J, Q, K and A. Count each rank once.', '得点対象のJ・Q・K・Aをランクごとに1回ずつ数える。', '득점하는 J, Q, K, A를 숫자별로 한 번씩 셉니다.']],
     [['升阶', 'Level Up', 'レベルアップ', '레벨 상승'], ['本局提高指定牌型的底分和倍率。', 'Increase the base points and multiplier of the named hand for this run.', 'このラン中、指定の役の基礎点と倍率が上がります。', '이번 진행에서 지정 족보의 기본 점수와 배수가 오릅니다.']],
     [['强化', 'Enhance', '札強化', '카드 강화'], ['给选中的牌加上牌纹、工艺或灯印。', 'Give a selected card a mark, finish or Lantern Seal.', '選んだ札に模様・仕上げ・灯印を付けます。', '선택한 카드에 문양, 마감 또는 등불 인장을 붙입니다.']],
     [['改造', 'Alter', '改造', '개조'], ['改变牌的点数或花色，本局有效。', 'Change a card’s rank or suit for the rest of the run.', 'カードのランクかスートを今回のラン中変更する。', '이번 진행 동안 카드의 숫자나 무늬를 바꾼다.']],
@@ -33,21 +37,25 @@
     highShort: '短打', highSingle: '单张', pairShort: '短打', threeCards: '出三张', fourCards: '出四张', fiveCards: '出五张',
     level: '星升', pairUpgraded: '星升', groupUpgraded: '星升', runUpgraded: '星升', flushUpgraded: '星升',
     pair: '含对子', pairExact: '对子', pairLow: '低点对子', pairHigh: '高点对子', twoPair: '两对', formed: '对子以上',
-    high: '高牌', sameGroup: '同点三张以上', three: '含三张同点', threeExact: '三条', four: '四条', fullHouse: '葫芦',
-    run3: '三连号', run4: '四连号', straight: '顺子', flush: '同花系', flushFour: '四张同花色', pairAndRun: '对子加连号',
+    high: '高牌', sameGroup: '同点三张以上', three: '含三张同点', threeExact: '三条', four: '四条', groupHand: '三条或四条', fullHouse: '葫芦',
+    run3: '三连号', run4: '四连号', straight: '顺子', flush: '同花系', flushFirst: '首手同花', flushFour: '四张同花色', pairAndRun: '对子加连号',
   };
   const specialTerms = {
     heldAce: '留牌', heldPair: '留牌', heldLowCards: '留牌', fourCardTwoPair: '出四张', runSwapFactor: '剩余换牌',
-    sealedThree: '灯印', walletFirst: '储金', pairSeal: '每站一次', flushRefund: '每站一次', firstRerollDiscount: '首次刷新',
+    sealedThree: '灯印', walletFirst: '储金', pairSeal: '每站一次', flushRefund: '每站一次', pairRefund: '每站一次', firstRerollDiscount: '首次刷新',
+    neighborPairs: '相邻点数', consecutiveOrder: '连号顺序', enchantedGroup: '计分牌附魔', royalFare: 'J、Q、K、A', heldHighCard: '留牌',
+    brakeTender: '铜闸留纹', brakeFinale: '铜闸留纹', replayClerk: '火漆复打面', replayFinale: '火漆复打面',
   };
-  const fixedSpecials = new Set(['heldAce', 'heldPair', 'fourCardTwoPair', 'relayBase', 'relayFactor', 'relayTimes', 'ascending', 'faceCloser']);
+  const searchTerms = { 'rabbit-brake-guard': '铜闸留纹', 'rabbit-replay-fitter': '火漆复打面' };
+  const fixedSpecials = new Set(['heldAce', 'heldPair', 'fourCardTwoPair', 'relayBase', 'relayFactor', 'relayTimes', 'ascending',
+    'faceCloser', 'neighborPairs', 'consecutiveOrder', 'brakeFinale', 'replayFinale']);
   const labels = { base: '底分', factor: '倍率', times: '倍率', final: '结算分', coins: '金币' };
 
   function summarize(kind, entry) {
     if (!entry) return [];
     if (kind === 'companion') {
-      const mechanic = entry.term || specialTerms[entry.mechanic];
-      const condition = entry.lane === 'redraw' ? '找牌' : triggerTerms[entry.trigger];
+      const mechanic = entry.term || specialTerms[entry.mechanic] || searchTerms[entry.id];
+      const condition = entry.lane === 'redraw' ? '找牌' : entry.trigger === 'any' && mechanic ? null : triggerTerms[entry.trigger];
       const terms = [mechanic, condition, entry.grow && '成长'].filter(Boolean);
       if (entry.lane !== 'redraw' && labels[entry.lane] && entry.power && (!entry.mechanic || fixedSpecials.has(entry.mechanic))) {
         terms.push(`${labels[entry.lane]} ${entry.lane === 'times' ? '×' : '+'}${entry.power}`);
@@ -94,6 +102,8 @@
     ['低点对子', 'Low Pair', '低ランクのペア', '낮은 원페어'], ['高点对子', 'High Pair', '高ランクのペア', '높은 원페어'],
     ['同点三张以上', '3+ Matching', '同ランク3枚以上', '같은 숫자 3장 이상'], ['含三张同点', 'Has a Triple', '同ランク3枚あり', '같은 숫자 3장'],
     ['三连号', '3-Rank Run', '3連番', '세 숫자 연속'], ['四连号', '4-Rank Run', '4連番', '네 숫자 연속'], ['同花系', 'Flush Type', 'フラッシュ系', '플러시 계열'],
+    ['三条或四条', 'Three or Four of a Kind', 'スリーカードかフォーカード', '트리플 또는 포 카드'],
+    ['首手同花', 'Flush Opener', '初手フラッシュ系', '첫 패 플러시 계열'],
     ['四张同花色', '4 Same Suit', '同じスート4枚', '같은 무늬 네 장'], ['对子加连号', 'Pair + Run', 'ペアと連番', '원페어와 연속 숫자'],
     ['剩余换牌', 'Redraws Left', '残りの引き直し', '남은 교체'], ['储金', 'Savings', '貯金', '저축'], ['首次刷新', 'First Refresh', '初回入れ替え', '첫 새로고침'],
     ['底分 +{0}', '+{0} base', '基礎点 +{0}', '기본 점수 +{0}'], ['倍率 +{0}', '+{0} mult', '倍率 +{0}', '배수 +{0}'],

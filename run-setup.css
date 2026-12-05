@@ -31,8 +31,8 @@
 
 .run-mode-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .run-deck-list,
-#modal #run-deck-group:disabled .run-deck-list {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+#modal #run-deck-group .run-deck-list {
+  grid-template-columns: repeat(var(--run-deck-count, 5), minmax(0, 1fr));
   align-items: stretch;
 }
 
@@ -124,6 +124,42 @@
 .run-section:disabled .run-deck-choice { cursor: default; }
 .run-section:disabled .run-deck-choice:not(:has(input:checked)) { opacity: .64; }
 .run-detail { margin: 6px 0 0; max-inline-size: 69ch; }
+
+.journey-records {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 7px 0 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.journey-records > div {
+  min-inline-size: 0;
+  padding: 5px 7px;
+  background: #20372b;
+}
+
+.journey-records dt {
+  color: #d7dabd;
+  font: 680 12px/1.2 var(--sans);
+  overflow-wrap: anywhere;
+}
+
+.journey-records dd {
+  margin: 2px 0 0;
+  color: #ffe3a6;
+  font: 780 15px/1.15 var(--number-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.journey-records dd[data-achieved] { font: 720 13px/1.2 var(--sans); }
+.journey-records dd[data-achieved="true"] { color: #d7e9b6; }
+.journey-records dd[data-achieved="false"] { color: #d0c4a7; }
 
 .run-setup [data-tone="companion"] { --run-term-tone: #f5cc96; }
 .run-setup [data-tone="mark"] { --run-term-tone: #a8e2b4; }
@@ -242,11 +278,33 @@
 }
 
 @media (orientation: landscape) and (max-height: 340px) {
+  .run-setup { --run-deck-art-height: clamp(32px, 13dvh, 42px); }
   #modal[data-view=restart] .modal-head { margin-block-end: 4px; padding-block: 3px; }
   #modal[data-view=restart] .modal-panel { padding-block-end: 4px; }
   #modal #run-setup { gap: 4px; }
-  #modal #run-deck-group .run-deck-choice strong { font-size: 11px; }
+  #modal #run-deck-group .run-deck-choice { padding-inline: 2px; }
+  #modal #run-deck-group .run-deck-choice strong {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 11px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    text-wrap: wrap;
+  }
   #modal #run-deck-detail { margin-block-start: 5px; font-size: .8rem; line-height: 1.28; }
+  .journey-records { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: 4px; }
+  .journey-records > div { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; padding: 3px 5px; }
+  .journey-records dd { margin: 0; font-size: 14px; }
+  #modal #run-setup:has(.run-journey-summary:not([hidden])):has(.run-advanced:not([open])) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+  }
+  #modal #run-setup .run-decks { grid-column: 1 / -1; }
+  #modal #run-setup:has(.run-journey-summary:not([hidden])):has(.run-advanced:not([open])) .run-setup-actions {
+    position: static;
+    padding: 0;
+    border: 0;
+  }
   .run-deck-tooltip { max-inline-size: calc(50vw - 36px); }
   .run-advanced summary { min-height: 32px; padding-block: 6px; }
   #modal #run-setup .run-setup-actions { padding-block: 3px 1px; }

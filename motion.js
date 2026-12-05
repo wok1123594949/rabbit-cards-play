@@ -12,8 +12,8 @@
   const RESULT_DWELL = 740;
   const ORDINARY_PAUSES = [188, 152, 127, 112, 100, 90, 82, 75, 70, 65, 62];
   const beatKinds = new Set([
-    'base', 'study', 'card', 'companion', 'seal', 'stage', 'bell', 'multiply', 'stageTotal', 'markBase', 'markCoins',
-    'planetBase', 'planetFactor', 'finishBase', 'finishFactor', 'finishFinal', 'scoreFloor',
+    'base', 'study', 'card', 'cardReplay', 'companion', 'seal', 'stage', 'bell', 'multiply', 'stageTotal', 'markBase', 'markCoins',
+    'planetBase', 'planetFactor', 'finishBase', 'finishFactor', 'finishHeldFactor', 'finishFinal', 'scoreFloor',
     'companionFactor', 'companionFinal', 'companionCoins', 'companionGrowth', 'companionUtility',
     'setBase', 'setFactor', 'setTimes', 'setFinal', 'setCoins', 'skipBonus',
   ]);

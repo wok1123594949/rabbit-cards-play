@@ -42,7 +42,9 @@
 
   function orderMechanics(game, state) {
     const mechanics = (state.companions || []).map(id => game.COMPANIONS?.[id]?.mechanic);
-    return { ascending: mechanics.includes('ascending'), faceCloser: mechanics.includes('faceCloser') };
+    return { ascending: mechanics.includes('ascending'), faceCloser: mechanics.includes('faceCloser'),
+      consecutiveOrder: mechanics.includes('consecutiveOrder'), orderedEndpoints: game.ruleFor(state).orderedEndpoints,
+      replay: state.hand.some(card => game.FINISHES?.[card.finish]?.lane === 'repeat') };
   }
 
   function fiveMatchingRanks(hand) {
@@ -64,42 +66,64 @@
 
   function bestOrder(game, state, preview, mechanics) {
     const { cards, hand, scoringCards } = preview;
+    let best = preview;
+    function consider(candidate) {
+      if (candidate.every((card, index) => card === cards[index])) return;
+      const ordered = game.preview(state, candidate.map(card => card.id));
+      if (ordered.score > best.score) best = ordered;
+    }
+    if (mechanics.replay && scoringCards.length === 3) {
+      for (const card of scoringCards) {
+        if (game.FINISHES?.[card.finish]?.lane === 'repeat') consider([card, ...cards.filter(other => other !== card)]);
+      }
+    }
+    if (mechanics.orderedEndpoints && cards.length >= 3) {
+      for (const first of cards) {
+        for (const last of cards) {
+          if (game.SUITS[first.suit].red === game.SUITS[last.suit].red) continue;
+          consider([first, ...cards.filter(card => card !== first && card !== last), last]);
+        }
+      }
+    }
     if (cards.length === 5 && hand.id === 'four' && cards.every(card => card.rank === cards[0].rank)) {
-      let best = preview;
       for (const kicker of cards.slice(0, -1)) {
-        const ids = cards.filter(card => card !== kicker).map(card => card.id).concat(kicker.id);
-        const ordered = game.preview(state, ids);
-        if (ordered.score > best.score) best = ordered;
+        consider([...cards.filter(card => card !== kicker), kicker]);
       }
       return best;
     }
-    if (scoringCards.length < 2 || (!mechanics.ascending && !mechanics.faceCloser)) return preview;
+    if (mechanics.consecutiveOrder && (hand.id === 'straight' || hand.id === 'straightFlush')) {
+      const lowAce = cards.some(card => card.rank === 2);
+      const rank = card => lowAce && card.rank === 14 ? 1 : card.rank;
+      const sorted = cards.slice().sort((a, b) => rank(a) - rank(b));
+      consider(sorted);
+      consider(sorted.slice().reverse());
+    }
+    if (scoringCards.length < 2 || (!mechanics.ascending && !mechanics.faceCloser)) return best;
     const ascending = mechanics.ascending && containsRunOfThree(cards);
     const closer = mechanics.faceCloser && (hand.id === 'flush' || hand.id === 'straightFlush');
     const last = scoringCards.at(-1);
     if ((!ascending || scoringCards[0].rank < last.rank) &&
-        (!closer || (last.rank >= 11 && last.rank > scoringCards.at(-2).rank))) return preview;
+        (!closer || (last.rank >= 11 && last.rank > scoringCards.at(-2).rank))) return best;
 
     // Put a high card last and reserve distinct lower cards for the two endpoint rules.
     const end = scoringCards.reduce((highest, card) => card.rank > highest.rank ? card : highest);
     const lower = scoringCards.filter(card => card.rank < end.rank);
-    if (!lower.length) return preview;
+    if (!lower.length) return best;
     const start = ascending ? lower[0] : null;
     const penultimate = closer && end.rank >= 11 ? lower.filter(card => card !== start).at(-1) : null;
-    if (!start && !penultimate) return preview;
+    if (!start && !penultimate) return best;
     const arranged = [start, ...scoringCards.filter(card => card !== start && card !== end && card !== penultimate), penultimate, end].filter(Boolean);
     const scoringIds = new Set(scoringCards.map(card => card.id));
     let index = 0;
-    const ids = cards.map(card => scoringIds.has(card.id) ? arranged[index++].id : card.id);
-    const ordered = game.preview(state, ids);
-    return ordered.score > preview.score ? ordered : preview;
+    consider(cards.map(card => scoringIds.has(card.id) ? arranged[index++] : card));
+    return best;
   }
 
   function suggest(game, state, hand = state?.hand) {
     if (state?.phase !== 'play' || !hand?.length) return null;
 
     const mechanics = orderMechanics(game, state);
-    const checkOrder = mechanics.ascending || mechanics.faceCloser || fiveMatchingRanks(hand);
+    const checkOrder = Object.values(mechanics).some(Boolean) || fiveMatchingRanks(hand);
     let best = null;
     const ids = [];
 

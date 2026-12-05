@@ -6,7 +6,7 @@
   const number = { format: amount => amount.toLocaleString(i18n.locale, { maximumFractionDigits: 0 }) };
   const statuses = { applied: '已触发', skipped: '未触发', pending: '预演' };
   const stepTypes = {
-    item: '道具使用', fortune: '消耗牌', base: '牌型', study: '牌谱', card: '牌点', cardSkipped: '牌点', companion: '伙伴',
+    item: '道具使用', fortune: '消耗牌', base: '牌型', study: '牌谱', card: '牌点', cardSkipped: '牌点', cardReplay: '复打', companion: '伙伴',
     companionFactor: '伙伴倍率', companionFinal: '伙伴结算分', companionCoins: '伙伴金币',
     companionGrowth: '伙伴成长', companionRedraw: '伙伴找牌', companionUtility: '伙伴支援',
     wax: '消耗道具', seal: '灯印', stage: '站台效果', bell: '钟声', multiply: '倍率',
@@ -14,7 +14,7 @@
     light: '点灯', charge: '余火', stageTotal: '总分',
     relicBase: '护符底分', relicFactor: '护符倍率', relicFinal: '护符结算分',
     planetBase: '星历底分', planetFactor: '星历倍率', markBase: '牌纹底分', markCoins: '牌纹金币',
-    finishBase: '工艺底分', finishFactor: '工艺倍率', finishFinal: '工艺结算分', scoreFloor: '得分下限',
+    finishBase: '工艺底分', finishFactor: '工艺倍率', finishHeldFactor: '留手倍率', finishFinal: '工艺结算分', scoreFloor: '得分下限',
     setBase: '套装底分', setFactor: '套装倍率', setTimes: '套装倍率', setFinal: '套装结算分', setCoins: '套装金币',
   };
   const sourceFiles = new Set(['engine.js', 'rabbits.js', 'rabbits-roster.js', 'expansion.js', 'synergy.js']);
@@ -41,13 +41,13 @@
     return node;
   }
 
-  function sourcePanel(game, reference, opened = false) {
+  function sourcePanel(game, reference, opened = false, comparisonVersion) {
     const box = make('details', 'source-panel');
     box.open = opened;
     box.append(make('summary', '', '对照源码'));
     const files = new Set();
     for (const ref of [reference].flat()) {
-      const source = game.traceSource(ref);
+      const source = game.traceSource(ref, comparisonVersion);
       box.append(make('code', 'source-symbol', source?.symbol || ref));
       if (source?.code) {
         const code = make('pre', '', source.code);
@@ -79,13 +79,15 @@
     return statuses[step.status] || step.status;
   }
 
-  function stepDetail(game, step, index, sourceOpen, projected, historical) {
+  function stepDetail(game, step, index, sourceOpen, entry) {
     const panel = make('div', 'step-detail');
     const line = make('div', 'step-summary');
     line.append(make('span', 'trace-caption', `${index + 1} · ${stepTypes[step.kind] || '结算'}`),
-      make('span', `step-state ${step.status}`, stepStatus(step, projected)));
+      make('span', `step-state ${step.status}`, stepStatus(step, entry.projected)));
     panel.append(line, make('h3', '', step.label));
     if (step.detail) panel.append(i18n.effect(make('p', 'step-description'), step.detail));
+    const trigger = game.COMPANIONS[step.triggeredBy];
+    if (trigger) panel.append(make('p', 'trace-caption', `来自左侧伙伴 ${trigger.name} 的接力`));
     const meter = make('div', 'step-meter');
     const before = make('span', 'meter-value');
     const after = make('span', 'meter-value');
@@ -101,7 +103,8 @@
       meter.append(make('span', 'meter-delta', change));
     }
     panel.append(meter);
-    if (!historical || !/^(?:COMPANIONS|SETS)\./.test(step.source)) panel.append(sourcePanel(game, step.source, sourceOpen));
+    const hasRules = !entry.play || entry.comparison || !/^(?:COMPANIONS|PLANETS|SETS)\./.test(step.source);
+    if (hasRules) panel.append(sourcePanel(game, step.source, sourceOpen, entry.comparison?.version));
     return panel;
   }
 
@@ -318,7 +321,7 @@
           }
         }
         const sourceOpen = Boolean(focus.querySelector('details[open]'));
-        focus.replaceChildren(stepDetail(game, step, index, sourceOpen, entry.projected, entry.play && !entry.comparison));
+        focus.replaceChildren(stepDetail(game, step, index, sourceOpen, entry));
         const focused = document.activeElement;
         back.disabled = index === 0;
         next.disabled = index === entry.steps.length - 1;

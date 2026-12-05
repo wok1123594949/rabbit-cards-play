@@ -114,6 +114,22 @@
 .market-offer-body:focus-visible { outline: 2px solid #f4d596; outline-offset: -3px; }
 .market-offer-name { color: #ffe6a9; font: 780 16px/1.1 var(--serif); }
 .market-offer-reason { color: #d1e6a8; font-weight: 690; }
+.market-offer-replacement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 6px;
+  color: #ece0bd;
+}
+
+.market-offer-replacement-score {
+  color: #f9e29f;
+  font: 750 1.08em/1 var(--number-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.market-offer-growth-loss { color: #f1c896; }
 .market-offer-note { color: #f1c896; font-weight: 640; }
 
 .market-offer-economy {

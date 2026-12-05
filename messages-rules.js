@@ -53,6 +53,8 @@ globalThis.BurrowMessageTables.push([
   ['这张计分牌贡献 {0} 点。', 'This scoring card adds {0} points.', 'この得点対象カードで{0}点を加える。', '점수에 반영되는 이 카드로 {0}점을 더합니다.'],
   ['这张牌未组成牌型，不计分。', 'This card is outside the scoring hand and adds no points.', 'このカードは役に含まれないため得点しません。', '이 카드는 족보에 포함되지 않아 점수에 반영되지 않습니다.'],
   ['有 {0} 张计分牌带灯印，每张增加 11 底分。', '{0} scoring cards have a Lantern Seal. Each adds 11 base points.', '灯印のある得点対象カードは{0}枚。1枚につき基礎点 +11。', '점수에 반영되는 카드 중 {0}장에 등불 인장이 있습니다. 한 장당 기본 점수 +11.'],
+  ['本牌每次计分时，底分 +11。', 'This card adds 11 base points when it scores.', 'この札が得点すると基礎点 +11。', '이 카드가 득점할 때 기본 점수 +11.'],
+  ['来自左侧伙伴 {0} 的接力', 'Relay from {0} on the left', '左隣の仲間「{0}」から連携', '왼쪽 동료 {0}의 계주'],
   ['为选中的一张牌加上灯印。本牌每次计分时，底分 +11。', 'Give the selected card a Lantern Seal. It adds +11 base points whenever it scores.', '選んだカードに灯印を付ける。得点対象になるたびに基礎点 +11。', '고른 카드에 등불 인장을 붙입니다. 이 카드가 점수에 반영될 때마다 기본 점수 +11.'],
   ['带四枚金币和站台灯员出发，首站有两次换牌机会。', 'Start with four gold and the Platform Lamplighter. Your first stop allows two redraws.', '金貨4枚とホーム灯守で出発。最初の駅で2回引き直せます。', '금화 네 닢과 승강장 등불지기로 출발합니다. 첫 역에서 두 번 교체할 수 있어요.'],
   ['三枚金币和站台灯员。首站可换三次牌，四张牌自带听雨纹。', 'Start with three gold and the Platform Lamplighter. You have three redraws at the first stop and four cards with the Raincall Mark.', '金貨3枚とホーム灯守で出発。最初の駅で3回引き直せます。4枚に雨聞きの印が付いています。', '금화 세 닢과 승강장 등불지기로 출발합니다. 첫 역에서 세 번 교체할 수 있고 네 장에 빗소리 문양이 있습니다.'],

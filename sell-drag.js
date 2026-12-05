@@ -107,7 +107,7 @@
       }
       if (useTarget) {
         announce('');
-        use(action, useTarget);
+        use(action, useTarget, { x: event.clientX, y: event.clientY });
         return;
       }
       announce(reorder || useDrop ? '' : '出售已取消');

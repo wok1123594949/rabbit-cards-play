@@ -1,3 +1,52 @@
+body:has(#rail-atmosphere:not([data-scene="title"])) {
+  --carriage-window-light: #d6b76e38;
+  --carriage-window-beam: #95bd9e33;
+  isolation: isolate;
+}
+
+body:has(#rail-atmosphere[data-scene="market"]) {
+  --carriage-window-light: #efb86e42;
+  --carriage-window-beam: #c2a47538;
+}
+
+body:has(#rail-atmosphere[data-scene="boss"]) {
+  --carriage-window-light: #ec8b523d;
+  --carriage-window-beam: #bb84543b;
+}
+
+body:has(#rail-atmosphere:not([data-scene="title"]))::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 38% 23% at 79% 18%, var(--carriage-window-light), transparent 82%),
+    radial-gradient(ellipse 31% 4% at 82% 22%, var(--carriage-window-beam), transparent 92%);
+  animation: carriage-window-light 8s ease-in-out -2s infinite alternate;
+}
+
+body:has(#rail-atmosphere[data-paused])::before { animation-play-state: paused; }
+
+@keyframes carriage-window-light {
+  from { transform: translate3d(-11%, -2%, 0) rotate(-3deg); opacity: .43; }
+  to { transform: translate3d(7%, 1%, 0) rotate(2deg); opacity: .90; }
+}
+
+.rail-particles {
+  position: fixed;
+  z-index: 26;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (orientation: portrait) {
+  .rail-particles,
+  body:has(#rail-atmosphere)::before { display: none; }
+}
+
 .table[data-build-heat] {
   --payoff-rim: #b8a56d;
   --payoff-light: #d3b77869;
@@ -130,6 +179,19 @@
   animation-duration: .43s;
 }
 
+.motion-labels .score-transfer::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 50% auto auto 50%;
+  inline-size: clamp(22px, 6vw, 78px);
+  block-size: 4px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #ffd593c9 0%, #e69b4a73 40%, transparent 100%);
+  transform-origin: 0 50%;
+  transform: translateY(-50%) rotate(var(--score-trail-angle)) translateX(var(--score-trail-offset, 20px));
+}
+
 .motion-labels .score-transfer.score-charge {
   inline-size: 32px;
   block-size: 11px;
@@ -138,8 +200,11 @@
   border-radius: 50%;
   background: radial-gradient(ellipse at 64% 50%, #fff7d5 0, #ffd790 30%, #e3913e89 53%, transparent 75%);
   box-shadow: 0 0 12px #ffc87283;
-  animation: score-charge .36s cubic-bezier(.46,.06,.75,.56) both;
+  animation: score-charge var(--score-transfer-time, .36s) cubic-bezier(.46,.06,.75,.56) both;
+  --score-trail-offset: 9px;
 }
+
+.motion-labels .score-transfer { animation-duration: var(--score-transfer-time, .36s); }
 
 @media (prefers-reduced-motion: no-preference) {
   .table[data-build-heat] #build-payoff:not([hidden]) {
@@ -212,5 +277,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  body:has(#rail-atmosphere:not([data-scene="title"]))::before { animation: none; opacity: .56; }
+  .rail-particles { display: none; }
   .rail-impact, #table-sparks .rail-spark, .motion-labels .score-charge { display: none; }
 }

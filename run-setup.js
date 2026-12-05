@@ -208,6 +208,7 @@
     deckGroup.id = 'run-deck-group';
     const deckLegend = element('legend', '', '选择起始牌组');
     const deckList = element('div', 'run-deck-list');
+    deckList.style.setProperty('--run-deck-count', decks.length);
     const standardId = game.DECKS.standard?.id ?? decks[0].id;
     let freeDeckId = standardId;
     const deckRadios = decks.map(deck => {
@@ -215,6 +216,7 @@
       const input = radio('run-deck', `run-deck-${deck.id}`, deck.id);
       const illustration = art(deck.art);
       const copy = element('strong', '', deck.name);
+      copy.title = deck.name;
       choice.append(input);
       if (illustration) choice.append(illustration);
       choice.append(copy);
@@ -228,8 +230,10 @@
     const deckDetail = element('p', 'run-detail');
     deckDetail.id = 'run-deck-detail';
     deckDetail.setAttribute('aria-live', 'polite');
+    const journeySummary = element('div', 'run-journey-summary');
+    journeySummary.hidden = true;
     deckGroup.append(deckLegend, deckList);
-    deckSection.append(deckGroup, deckDetail);
+    deckSection.append(deckGroup, deckDetail, journeySummary);
     const describeDeck = deckGlossary(form, deckDetail, game);
 
     const seedLabel = element('label', 'run-field');
@@ -307,6 +311,8 @@
         else input.removeAttribute('aria-describedby');
       }
       describeDeck(game.DECKS[deckId].description);
+      journeySummary.replaceChildren();
+      journeySummary.hidden = !globalThis.BurrowJourneyRecords?.render(journeySummary, { mode, deckId });
     }
 
     challengeSelect.addEventListener('change', update);

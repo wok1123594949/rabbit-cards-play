@@ -14,12 +14,14 @@
   const propCards = globalThis.BurrowPropCards;
   const stationPayout = globalThis.BurrowStationPayout;
   const byId = id => document.getElementById(id);
+  const atmosphere = globalThis.BurrowRailAtmosphere.create(byId('rail-atmosphere'));
+  const particles = globalThis.BurrowRailParticles.create(byId('rail-particles'));
   const nodes = Object.fromEntries([
     'home', 'home-start', 'home-resume', 'home-language', 'menu-home', 'language',
     'stage-index', 'stage-title', 'blind-tip', 'bell-track', 'score', 'target', 'progress', 'progress-fill',
     'hands', 'swaps', 'coins', 'coin-wallet', 'coin-gain', 'coin-particles', 'crew', 'crew-count',
     'preview-kind', 'preview-cause', 'preview-total', 'played-cards', 'table-message', 'deck', 'deck-count', 'selected-count',
-    'hand', 'hand-order-status', 'sort-hand', 'discard', 'play', 'record', 'help', 'audio', 'audio-label', 'restart', 'table-sparks',
+    'hand', 'hand-order-status', 'sort-hand', 'discard', 'repair-progress', 'play', 'record', 'help', 'audio', 'audio-label', 'restart', 'table-sparks',
     'modal', 'modal-title', 'modal-eyebrow', 'modal-content', 'modal-close', 'catalog',
     'game-menu', 'menu-toggle', 'menu-settlement', 'tip-text', 'tip-suggest', 'effect-tip', 'score-beat', 'build-payoff',
     'score-meter', 'running-base', 'running-factor', 'running-product', 'motion-labels',
@@ -48,11 +50,13 @@
   }
   refreshNumberFormats();
   const baseBeats = new Set(['base','study','card','companion','seal','stage','bell','markBase','finishBase','planetBase','setBase','skipBonus']);
-  const factorBeats = new Set(['planetFactor','finishFactor','companionFactor','setFactor','setTimes']);
+  const factorBeats = new Set(['planetFactor','finishFactor','finishHeldFactor','companionFactor','setFactor','setTimes']);
   const finalBonusBeats = new Set(['finishFinal', 'companionFinal', 'setFinal']);
   const totalBeats = new Set(['multiply', ...finalBonusBeats, 'scoreFloor']);
   const coinBeats = new Set(['markCoins', 'companionCoins', 'setCoins']);
-  const enhancementBeats = new Set(['seal', 'markBase', 'markCoins', 'finishBase', 'finishFactor', 'finishFinal']);
+  const enhancementBeats = new Set(['seal', 'markBase', 'markCoins', 'finishBase', 'finishFactor', 'finishHeldFactor', 'finishFinal', 'cardReplay']);
+  const enchantments = new Set(['seal', 'mark', 'finish']);
+  const scoreTransferMs = 320;
   const suitOrder = ['spades', 'hearts', 'clubs', 'diamonds'];
   const planetForHand = new Map(Object.values(game.PLANETS).map(card => [card.effect.value, card]));
   const companionFamilies = new Map(globalThis.BurrowRabbits.families.map(family => [family.id, family]));
@@ -63,6 +67,8 @@
   const stationNames = { small: '小站台', big: '大站台', boss: '终点站' };
   const blindRounds = new Map(game.BLINDS.flatMap((round, index) => round.map(stage => [stage.id, index + 1])));
   const restored = game.restore(read(saveKey));
+  const journeyRecords = globalThis.BurrowJourneyRecords;
+  if (restored) journeyRecords?.observe(game, restored);
   let hasJourney = Boolean(restored);
   let state = restored || game.newRun(undefined, { mode: 'blind', chooseFirst: true });
   let displayedScore = state.score;
@@ -100,13 +106,15 @@
   }
 
   function write(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); }
-    catch {}
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch { return false; }
   }
 
   function save() {
     record = Math.max(record, state.best);
-    write(saveKey, state);
+    if (write(saveKey, state)) journeyRecords?.observe(game, state);
     write(recordKey, record);
     const extraCleared = state.endless ? endlessClears() : 0;
     if (extraCleared > endlessRecord) {
@@ -167,12 +175,14 @@
   function hideEffectTip() {
     if (!effectTarget) return;
     effectTarget.removeAttribute('aria-describedby');
+    if (effectTarget.classList.contains('repair-control')) effectTarget.setAttribute('aria-expanded', 'false');
     if (effectTarget.hasAttribute('data-effect-pinned')) {
       delete effectTarget.dataset.effectPinned;
       effectTarget.setAttribute('aria-pressed', 'false');
     }
     effectTarget = null;
     delete nodes['effect-tip'].dataset.inspection;
+    nodes['effect-tip'].removeAttribute('aria-label');
     nodes['effect-tip'].setAttribute('role', 'tooltip');
     nodes['effect-tip'].hidden = true;
   }
@@ -357,7 +367,13 @@
     item.dataset.enhancement = 'seal';
     item.dataset.enhancementStyle = 'seal';
     item.title = [item.title, newSealNote].filter(Boolean).join('\n');
-    if (animate && !reducedMotion.matches) replayAnimation(item, 'enhancement-applied');
+    if (animate) showEnchantConfirmation(item);
+  }
+
+  function showEnchantConfirmation(card, dropPoint) {
+    if (reducedMotion.matches) return;
+    if (card) replayAnimation(card, 'enhancement-applied');
+    particles.emit('stamp', card || dropPoint);
   }
 
   function cardFace(card, interactive, index) {
@@ -687,7 +703,7 @@
     const type = game.fortuneCard(id).effect.type;
     if (type === 'copy-rank') return sample ? '再拖到接收点数的牌上' : '先拖到要复制点数的牌上';
     if (type === 'remove') return '拖到要移除的牌上';
-    if (['seal', 'mark', 'finish'].includes(type)) return '拖到未附魔的牌上';
+    if (enchantments.has(type)) return '拖到未附魔的牌上';
     return '拖到要改造的牌上';
   }
 
@@ -710,7 +726,7 @@
     };
   }
 
-  function commitOwnedUse({ kind, id, slot, source, run, phase, inventory, name }, target) {
+  function commitOwnedUse({ kind, id, slot, source, run, phase, inventory, name }, target, dropPoint) {
     if (kind !== 'fortune' || !saleAvailable() || nodes.modal.open || !source.isConnected || state !== run || state.phase !== phase) return false;
     const current = state.fortunes;
     if (current.length !== inventory.length || current.some((entry, index) => entry !== inventory[index])) return false;
@@ -729,11 +745,11 @@
     const dealFrom = removing && phase === 'play' ? motion.capture(nodes.hand) : undefined;
     if (!game.useFortune(state, id, staged ? [sample, targetId] : targetId, slot)) return false;
     if (removing) selected.delete(targetId);
-    finishFortuneUse(id, name, targetId, dealFrom);
+    finishFortuneUse(id, name, targetId, dealFrom, dropPoint);
     return true;
   }
 
-  function finishFortuneUse(id, name, targetId, dealFrom) {
+  function finishFortuneUse(id, name, targetId, dealFrom, dropPoint) {
     const phase = state.phase;
     interruptSettlement();
     hideEffectTip();
@@ -753,8 +769,8 @@
     if (phase === 'shop') showMarket(false);
     setFortuneHint(notice);
     const affected = [...nodes.hand.children].find(card => card.dataset.card === targetId && !card.disabled);
-    if (affected && phase === 'play' && !reducedMotion.matches && ['seal', 'mark', 'finish'].includes(card.effect.type)) {
-      replayAnimation(affected, 'enhancement-applied');
+    if (enchantments.has(card.effect.type)) {
+      showEnchantConfirmation(affected, dropPoint);
     }
     const next = loadout.querySelector('[data-sell-kind="fortune"]:not(:disabled)');
     (affected || next || (phase === 'shop' ? nodes['market-title'] : nodes.hand.firstElementChild))?.focus({ preventScroll: true });
@@ -835,6 +851,7 @@
       nodes['coin-particles'].replaceChildren(element('i'), element('i'), element('i'));
       void wallet.offsetWidth;
       wallet.dataset.gaining = '';
+      particles.emit('coin', nodes.coins, { strength: Math.min(1.6, .65 + change * .08) });
     }
     clearTimeout(coinTimer);
     coinTimer = setTimeout(clearCoinGain, 760);
@@ -993,6 +1010,64 @@
     return resolving || state.pendingDraw > 0;
   }
 
+  function updateRepairControl(control, status) {
+    control.hidden = !status;
+    if (!status) return;
+    const { progress, target, ready } = status;
+    control.textContent = `检修 ${progress}/${target}`;
+    control.toggleAttribute('data-repair-ready', ready);
+    control.setAttribute('aria-label', `检修进度 ${progress}/${target}`);
+  }
+
+  function openRepair(control) {
+    const status = game.repairStatus(state);
+    if (!status || handSettling() || portrait.matches || nodes.modal.open || purchaseDrag.active() || saleDrag.active()) return;
+    if (effectTarget === control) return hideEffectTip();
+    hideMarketOfferTip();
+    hideEffectTip();
+    const tip = nodes['effect-tip'];
+    tip.replaceChildren(element('strong', '', `检修 ${status.progress}/${status.target}`),
+      element('p', '', '换掉恰好两张同点数牌，检修进度 +1。满格可免费领一张机务票。'));
+    if (status.ready) {
+      if (status.claimable) {
+        const choices = element('div', 'repair-choices');
+        for (const id of ['fortune-brake-shoe', 'fortune-relay-coat']) {
+          const card = game.fortuneCard(id);
+          const option = button('utility', card.name, () => {
+            if (handSettling() || !game.repairTicket(state, id)) return;
+            hideEffectTip();
+            const message = `已领取${card.name}。`;
+            if (state.phase === 'play') notice = message;
+            else nodes['purchase-status'].textContent = message;
+            sound.play('claim');
+            save();
+            render();
+            if (state.phase === 'shop') {
+              showMarket(false);
+              nodes['market-title'].focus({ preventScroll: true });
+            } else control.focus({ preventScroll: true });
+          });
+          option.dataset.repairTicket = id;
+          option.title = card.description;
+          choices.append(option);
+        }
+        tip.append(choices);
+      } else {
+        tip.append(element('small', '', '卡袋已满，腾出一格后可领取。'));
+      }
+    }
+    effectTarget = control;
+    control.setAttribute('aria-expanded', 'true');
+    tip.dataset.inspection = '';
+    tip.setAttribute('role', 'group');
+    tip.setAttribute('aria-label', '检修');
+    tip.hidden = false;
+    positionEffectTip();
+    if (document.activeElement === control && control.matches(':focus-visible')) {
+      tip.querySelector('[data-repair-ticket]')?.focus({ preventScroll: true });
+    }
+  }
+
   function updateActions() {
     const playing = state.phase === 'play';
     const busy = handSettling();
@@ -1003,6 +1078,8 @@
     nodes.play.disabled = busy || (playing && !selected.size);
     nodes.discard.disabled = busy || !playing || !state.swapsLeft || !selected.size || state.draw.length < selected.size;
     nodes['sort-hand'].disabled = busy || !playing;
+    updateRepairControl(nodes['repair-progress'], playing ? game.repairStatus(state) : null);
+    nodes['repair-progress'].disabled = busy;
   }
 
   function updateAudio() {
@@ -1011,11 +1088,13 @@
     nodes['audio-label'].textContent = sound.enabled ? '声音' : '静音';
   }
 
-  function updateMusic(playingHand = false) {
-    if (!nodes.home.hidden) sound.scene('title');
-    else if (!nodes['market-host'].hidden) sound.scene(state.pack ? 'pack' : 'market');
-    else if ((state.phase === 'play' || state.phase === 'payout' || playingHand) && state.stage.blindType === 'boss') sound.scene('boss');
-    else sound.scene('table');
+  function updateScene(playingHand = false) {
+    let scene = 'table';
+    if (!nodes.home.hidden) scene = 'title';
+    else if (!nodes['market-host'].hidden) scene = state.pack ? 'pack' : 'market';
+    else if ((state.phase === 'play' || state.phase === 'payout' || playingHand) && state.stage.blindType === 'boss') scene = 'boss';
+    sound.scene(scene);
+    atmosphere.scene(scene);
   }
 
   function soundDealtCard(index) {
@@ -1035,7 +1114,7 @@
     updateActions();
     updateSaleAvailability();
     updateAudio();
-    updateMusic(resolving);
+    updateScene(resolving);
     if (dealFrom) motion.deal(dealFrom, nodes.hand, nodes.deck, { incomingDelay, land: soundDealtCard });
   }
 
@@ -1046,6 +1125,8 @@
   }
 
   function interruptSettlement() {
+    atmosphere.clear();
+    particles.clear();
     if (nodes['table-sparks'].firstChild) nodes['table-sparks'].replaceChildren();
     nodes['motion-labels'].replaceChildren();
     table.classList.remove('scoring', 'paid-out');
@@ -1088,9 +1169,10 @@
     if (step.status !== 'applied' || !enhancementBeats.has(step.kind)) return [];
     const seals = step.kind === 'seal';
     const style = seals ? 'seal' : step.source.split('.')[1];
-    return [...nodes['played-cards'].children].filter(card =>
+    const source = step.kind === 'finishHeldFactor' ? nodes.hand : nodes['played-cards'];
+    return [...source.children].filter(card =>
       !card.hasAttribute('data-non-scoring') && card.dataset.enhancementStyle === style &&
-      (seals || card.dataset.card === step.cardId));
+      (step.cardId ? card.dataset.card === step.cardId : seals));
   }
 
   function effectTargetFor(step) {
@@ -1196,6 +1278,7 @@
       }
       if (!started) {
         started = true;
+        if (delay) particles.emit('arrive', nodes.score);
         nodes.progress.setAttribute('aria-valuenow', String(Math.min(after, state.stage.target)));
         nodes['progress-fill'].style.width = `${Math.min(100, after * 100 / state.stage.target)}%`;
         replayAnimation(nodes.score, 'pop');
@@ -1224,6 +1307,7 @@
     const plane = layer.getBoundingClientRect();
     const box = card.getBoundingClientRect();
     if (!plane.width || !box.width || !box.height) return;
+    particles.emit('land', { x: box.left + box.width * .5, y: box.bottom - 4 });
 
     const mark = element('span', 'rail-impact');
     mark.style.left = `${box.left + box.width * .5 - plane.left}px`;
@@ -1241,7 +1325,7 @@
     if (state.phase === 'payout') showModal('payout');
     else if (state.phase === 'shop') showMarket(!nodes.modal.open);
     else if (state.phase !== 'play') {
-      updateMusic();
+      updateScene();
       if (!nodes.modal.open && !deferredDialog) showModal(state.phase);
     }
   }
@@ -1332,8 +1416,12 @@
               panel.hidden = false;
               table.dataset.buildHeat = payoff.heat;
             }
-            const transferred = scoreBurst(result.score, Boolean(payoff) || passed || rule.cardCount === result.cards.length || great, Boolean(payoff));
-            rollScore(event.before, event.after, transferred ? 265 : 0);
+            const transferTime = scoreBurst(result.score, {
+              emphasis: Boolean(payoff) || passed || rule.cardCount === result.cards.length || great,
+              hasPayoff: Boolean(payoff),
+              passed,
+            });
+            rollScore(event.before, event.after, transferTime);
             if (passed) replayAnimation(table, 'paid-out');
             replayAnimation(table, 'scoring');
           }
@@ -1361,11 +1449,18 @@
         const jump = event.after - event.before;
         const suffix = event.kind === 'companionUtility' ? (event.unit === '张' ? '加盖灯印' : '换牌 +1')
           : event.kind === 'companionGrowth' ? `成长 ${signedScore(jump)}`
+          : event.kind === 'cardReplay' ? '再计一次'
           : event.kind === 'multiply' ? `×${number.format(result.factor)}`
           : event.operation === 'multiply' ? `×${number.format(event.after / event.before)}`
           : jump ? `${signedScore(jump)}${coinBeats.has(event.kind) ? ' 金' : ''}` : '';
         updateScoreMeter(event);
         showScoreBeat(event, anchor, suffix);
+        if (event.kind === 'cardReplay' && anchor && jump > 0) particles.emit('replay', anchor);
+        if (event.operation === 'multiply' && jump > 0 && event.before > 0) {
+          const strength = Math.min(2, Math.sqrt(event.after / event.before));
+          atmosphere.pulse('combo', strength);
+          if (anchor) particles.emit('combo', anchor, { strength });
+        }
       },
       done: () => {
         finishHandSettlement(true);
@@ -1376,7 +1471,7 @@
     });
   }
 
-  function scoreBurst(score, emphasis, hasPayoff) {
+  function scoreBurst(score, { emphasis, hasPayoff, passed }) {
     const sparks = nodes['table-sparks'];
     const float = element('span', 'score-float', hasPayoff ? '' : `+${shortScore(score)}`);
     const origin = nodes['played-cards'].getBoundingClientRect();
@@ -1384,6 +1479,10 @@
     const tally = nodes.score.getBoundingClientRect();
     const x = origin.width ? origin.left + origin.width / 2 : plane.left + plane.width / 2;
     const y = origin.height ? origin.top + origin.height * .39 : plane.top + plane.height * .46;
+    const kind = passed ? 'clear' : 'bank';
+    const strength = hasPayoff ? 1.4 : emphasis ? 1 : .55;
+    atmosphere.pulse(kind, strength);
+    particles.emit(kind, { x, y }, { strength });
     const reach = Math.max(.42, Math.min(1, plane.width / 440, plane.height / 210));
     const directions = [[-104, -26], [-88, 17], [-69, -44], [-42, 29], [-26, -32], [24, -40], [43, 25], [65, -39], [86, 17], [106, -22]];
     const spread = emphasis && reach > .7 ? directions : emphasis ? directions.filter((_, index) => index % 2 === 0) : directions.slice(4, 6);
@@ -1399,19 +1498,24 @@
     });
     sparks.classList.toggle('emphasis', emphasis);
     sparks.replaceChildren(...marks);
-    if (!origin.width || !tally.width || tally.top < 0 || tally.bottom > window.innerHeight) {
+    if (!origin.width || !tally.width || tally.top < 0 || tally.bottom > window.innerHeight ||
+        tally.left < 0 || tally.right > window.innerWidth) {
       if (!hasPayoff) sparks.append(float);
-      return false;
+      return 0;
     }
+    const travelX = tally.left + tally.width / 2 - x;
+    const travelY = tally.top + tally.height / 2 - y;
     float.classList.add('score-transfer');
     if (hasPayoff) float.classList.add('score-charge');
     float.style.left = `${x}px`;
     float.style.top = `${y}px`;
-    float.style.setProperty('--score-travel-x', `${tally.left + tally.width / 2 - x}px`);
-    float.style.setProperty('--score-travel-y', `${tally.top + tally.height / 2 - y}px`);
+    float.style.setProperty('--score-travel-x', `${travelX}px`);
+    float.style.setProperty('--score-travel-y', `${travelY}px`);
+    float.style.setProperty('--score-trail-angle', `${Math.atan2(-travelY, -travelX)}rad`);
+    float.style.setProperty('--score-transfer-time', `${scoreTransferMs}ms`);
     float.addEventListener('animationend', () => float.remove(), { once: true });
     nodes['motion-labels'].append(float);
-    return true;
+    return scoreTransferMs;
   }
 
   function discard() {
@@ -1419,12 +1523,13 @@
     const count = selected.size;
     const from = motion.capture(nodes.hand);
     const traceLength = state.pendingTrace.length;
+    const previousRepair = game.repairStatus(state)?.progress;
     if (!game.swap(state, selectedForPlay())) return;
     interruptSettlement();
     motion.discard(nodes.hand, selected, nodes.deck);
     selected.clear();
     const assist = state.pendingTrace.slice(traceLength).find(step => step.kind === 'companionRedraw');
-    notice = assist?.detail || `换入 ${count} 张新牌。`;
+    notice = assist?.detail || (game.repairStatus(state)?.progress > previousRepair ? '检修进度 +1' : `换入 ${count} 张新牌。`);
     shownLast = false;
     sound.play('discard', count);
     save();
@@ -1614,7 +1719,9 @@
     [
       ['playing-packs', '牌包', ['pack'], item => item.pool === 'playing', '普通包'],
       ['workshop-packs', '机务票包', ['pack'], item => item.pool === 'fortune', '机务包'],
-      ['legacy-packs', '卡包', ['pack'], item => item.pool === 'planet' || item.pool === 'mixed'],
+      ['star-packs', '星历牌包', ['pack'], item => item.pool === 'planet', '星历包'],
+      ['crew-packs', '乘务招募包', ['pack'], item => item.pool === 'companion', '招募包'],
+      ['legacy-packs', '卡包', ['pack'], item => item.pool === 'mixed'],
       ['passes', '通行证', ['pass']],
     ],
   ];
@@ -1650,7 +1757,7 @@
     if (content.querySelector('#market-buy-guide')) title.setAttribute('aria-describedby', 'market-buy-guide');
     else title.removeAttribute('aria-describedby');
     setMarketVisible(true);
-    updateMusic();
+    updateScene();
     if (entering) nodes['market-host'].scrollTop = marketScroll = 0;
     updateSaleAvailability();
     nodes['market-mode'].hidden = !state.endless;
@@ -1690,6 +1797,14 @@
     }
     const actions = element('div', 'modal-actions shop-actions');
     const offers = state.offers.filter(offer => !offer.sold);
+    const repair = game.repairStatus(state);
+    if (repair?.progress) {
+      const control = button('utility repair-control market-repair-progress', '', () => openRepair(control));
+      control.setAttribute('aria-controls', 'effect-tip');
+      control.setAttribute('aria-expanded', 'false');
+      updateRepairControl(control, repair);
+      actions.append(control);
+    }
     const firstMarket = tips.market(state);
     if ((firstMarket && !state.shopRerolls && !state.offers.some(offer => offer.sold)) ||
       (showGuide && offers.some(offer => !marketBlockReason(offer)))) {
@@ -1740,12 +1855,14 @@
     content.append(shelf, actions);
   }
 
-  const packKinds = { playing: '牌包', fortune: '机务票包', planet: '星历牌包', mixed: '混合牌包' };
+  const packKinds = { playing: '牌包', fortune: '机务票包', planet: '星历牌包', companion: '乘务招募包', mixed: '混合牌包' };
   const replacePackGuide = '拖到卡袋格替换，原牌会弃掉。';
   const deckPackGuide = '拖一张到领取区，加入本局牌组。';
+  const crewPackGuide = '拖一位伙伴到领取区，加入阵容。';
 
   function packReplacesSlot(id) {
-    return game.PACKS[id]?.pool === 'fortune' && state.fortunes.length === game.MAX_FORTUNES;
+    const pool = game.PACKS[id]?.pool;
+    return (pool === 'fortune' || pool === 'planet') && state.fortunes.length === game.MAX_FORTUNES;
   }
 
   function marketBlockReason(offer, price = game.offerPrice(state, offer.id)) {
@@ -1840,13 +1957,41 @@
         return group.tiers.some(tier => tier.pieces === count + 1);
       });
       if (set) return `可组成${set.name}`;
-    } else if (recommendation === 'archetype') {
-      const searchPartner = game.searchPartnerFor(state, item);
-      if (searchPartner) return `搭配${searchPartner.name}，找到的牌计分时可额外成长。`;
+    }
+    const fit = game.marketBuildFit(state, item);
+    if (fit) {
+      const partner = game.COMPANIONS[fit.partnerId]?.name;
+      switch (fit.reason) {
+        case 'ordered-straight': return `搭配${partner}找连号，按顺序打出顺子。`;
+        case 'adjacent-two-pair': return `搭配${partner}凑两对，相邻点数可触发翻倍。`;
+        case 'enchanted-groups': return partner
+          ? `用${partner}的灯印强化三条或四条。`
+          : `牌组已有 ${number.format(fit.enchantedCount)} 张附魔 ${game.rankLabel(fit.rank)}，适合三条或四条。`;
+        case 'short-pair': return `用两张出对子，可联动${partner}。`;
+        case 'search-growth': return `搭配${partner}，找到的牌计分时可额外成长。`;
+        case 'brake-route': return partner ? `搭配${partner}，留住铜闸牌和更高点数。` : '牌组已有铜闸留纹，适合留手。';
+        case 'replay-route': return partner ? `搭配${partner}，凑三条并把火漆牌放在最前。` : '牌组已有火漆复打面，适合三条。';
+      }
+    }
+    if (recommendation === 'archetype') {
       const family = companionFamilies.get(item.family);
       if (family) return `适合流派 · ${family.name}`;
     }
     return companionRecommendationText[recommendation];
+  }
+
+  function marketReplacement(offer) {
+    if (offer.kind !== 'companion') return null;
+    const preview = game.previewCompanionReplacement(state, offer.id);
+    if (!preview) return null;
+    const { before, after, handName, sold, growthLost } = preview;
+    const line = element('p', 'market-offer-replacement');
+    line.append(
+      element('span', '', `上一手${handName}预演 · 换下${game.COMPANIONS[sold].name}`),
+      element('strong', 'market-offer-replacement-score', `${number.format(before)} → ${number.format(after)}`),
+    );
+    if (growthLost) line.append(element('span', 'market-offer-growth-loss', `损失 ${number.format(growthLost)} 次成长`));
+    return line;
   }
 
   function marketOfferEconomy(offer, price) {
@@ -1871,10 +2016,12 @@
       hideMarketOfferTip();
       const tip = marketTipNode();
       const body = element('div', 'market-offer-body');
-      body.append(element('strong', 'market-offer-name', offer.name),
-        i18n.effect(element('p', 'market-offer-effect'), offer.description));
+      body.append(element('strong', 'market-offer-name', offer.name));
       const recommendation = marketRecommendationReason(item, control.dataset.recommendation);
       if (recommendation) body.append(element('p', 'market-offer-reason', recommendation));
+      const replacement = marketReplacement(offer);
+      if (replacement) body.append(replacement);
+      body.append(i18n.effect(element('p', 'market-offer-effect'), offer.description));
       if (control.dataset.effectNote) body.append(element('p', 'market-offer-note', control.dataset.effectNote));
       const price = game.offerPrice(state, offer.id);
       if (!marketBlockReason(offer, price)) body.append(marketOfferEconomy(offer, price));
@@ -1990,7 +2137,7 @@
       const packMotion = globalThis.BurrowPackMotion;
       if (shelf && packMotion && !reducedMotion.matches) {
         const item = marketEntry(offer);
-        const kind = item.pool === 'fortune' ? 'workshop' : 'playing';
+        const kind = item.pool === 'fortune' || item.pool === 'planet' ? 'workshop' : 'playing';
         const asset = art.forEntry('pack', item);
         packMotion.reveal(shelf, {
           kind,
@@ -2020,12 +2167,14 @@
 
   function purchaseLimit({ id, kind }) {
     const challenge = game.CHALLENGES[state.challengeId];
-    if (kind === 'companion' && challenge?.banCompanions) return '挑战禁用';
-    if (kind === 'companion' && state.companions.length >= game.MAX_COMPANIONS) return '同行已满';
     const pool = kind === 'pack' ? game.PACKS[id]?.pool : null;
+    if (kind === 'companion' || pool === 'companion') {
+      if (challenge?.banCompanions) return '挑战禁用';
+      if (state.companions.length >= game.MAX_COMPANIONS) return '同行已满';
+    }
     if (pool === 'playing' && state.deck.length >= game.MAX_DECK_SIZE) return '牌组已满';
     if (state.fortunes.length >= game.MAX_FORTUNES &&
-        (kind === 'fortune' || kind === 'planet' || pool === 'planet' || pool === 'mixed')) return '卡袋已满';
+        (kind === 'fortune' || kind === 'planet' || pool === 'mixed')) return '卡袋已满';
     return '';
   }
 
@@ -2285,7 +2434,7 @@
     for (const surface of gameSurfaces) surface.hidden = true;
     nodes['home-resume'].hidden = !hasJourney;
     updateSaleAvailability();
-    updateMusic();
+    updateScene();
     nodes['home-start'].focus({ preventScroll: true });
   }
 
@@ -2352,14 +2501,14 @@
   }
 
   function finishPack(id, replaceSlot) {
-    const playing = game.PACKS[state.pack?.id]?.pool === 'playing';
-    const card = playing && id ? game.packChoice(state, id) : null;
+    const pool = game.PACKS[state.pack?.id]?.pool;
+    const card = id && (pool === 'playing' || pool === 'companion') ? game.packChoice(state, id) : null;
     if (!game.takePack(state, id, replaceSlot)) return false;
     sound.play(id ? 'claim' : 'click');
     save();
     render();
     showMarket();
-    if (card) nodes['purchase-status'].textContent = `${cardName(card)}已加入本局牌组。`;
+    if (card) nodes['purchase-status'].textContent = pool === 'playing' ? `${cardName(card)}已加入本局牌组。` : `${card.name}已加入阵容。`;
     return true;
   }
 
@@ -2368,18 +2517,19 @@
     const shelf = element('section', 'market-pack');
     shelf.dataset.packPool = pack.pool;
     const playing = pack.pool === 'playing';
-    shelf.dataset.packFamily = pack.pool === 'fortune' ? 'workshop' : 'playing';
+    const crew = pack.pool === 'companion';
+    shelf.dataset.packFamily = pack.pool === 'fortune' || pack.pool === 'planet' ? 'workshop' : 'playing';
     const replacing = packReplacesSlot(pack.id);
     shelf.toggleAttribute('data-pack-replacement', replacing);
     const heading = element('div', 'market-pack-heading');
     const header = element('h3', 'market-pack-title', `${pack.name} · 三选一`);
     header.id = 'market-pack-title';
     header.tabIndex = -1;
-    const instruction = replacing ? replacePackGuide : playing ? deckPackGuide : '拖一张到领取区';
+    const instruction = replacing ? replacePackGuide : playing ? deckPackGuide : crew ? crewPackGuide : '拖一张到领取区';
     header.title = instruction;
     heading.append(header, element('span', 'market-pack-kind', packKinds[pack.pool]));
     shelf.setAttribute('aria-labelledby', header.id);
-    const guide = replacing || playing ? element('p', 'market-pack-guide', instruction) : null;
+    const guide = replacing || playing || crew ? element('p', 'market-pack-guide', instruction) : null;
     if (guide) {
       guide.id = 'market-pack-guide';
       header.setAttribute('aria-describedby', guide.id);
@@ -2400,9 +2550,9 @@
         face.append(printed);
         setEffectTip(face, name, '加入本局牌组。', true);
       } else {
-        const kind = oracleKind(card);
+        const kind = crew ? 'companion' : oracleKind(card);
         face.append(propCards.front(kind, card, { className: 'pack-prop-face' }));
-        setEffectTip(face, name, card.description, true, game.setLinks(kind, id), null, { kind, item: card });
+        setEffectTip(face, name, card.description, true, game.setLinks(kind, id), crew ? { id } : null, { kind, item: card });
       }
       tile.append(face);
       cards.append(tile);
@@ -2650,6 +2800,7 @@
   nodes.play.addEventListener('click', play);
   nodes['tip-suggest'].addEventListener('click', recommend);
   nodes.discard.addEventListener('click', discard);
+  nodes['repair-progress'].addEventListener('click', () => openRepair(nodes['repair-progress']));
   nodes['sort-hand'].addEventListener('click', () => sort(state.handOrder.length ? sorting : sorting === 'rank' ? 'suit' : 'rank'));
   nodes.deck.addEventListener('click', () => showModal('deck'));
   nodes['blind-tip'].addEventListener('click', () => showModal('blind'));
@@ -2714,7 +2865,7 @@
   art.background(table, 'has-art', '--felt-art', 'ui-felt');
   art.background(ticket, 'has-ticket-paper', '--ticket-paper', 'ui-ticket');
   art.background(document.documentElement, 'has-card-paper', '--card-paper-image', 'ui-paper');
-  updateMusic();
+  updateScene();
   updateOrientation();
   if (portrait.addEventListener) portrait.addEventListener('change', updateOrientation);
   else portrait.addListener(updateOrientation);

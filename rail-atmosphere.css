@@ -1,0 +1,138 @@
+#market-host:has(> #rail-atmosphere) {
+  position: relative;
+  isolation: isolate;
+}
+
+#rail-atmosphere {
+  --rail-halo: radial-gradient(ellipse 38% 49% at 76% 39%, #f8c07026, transparent 74%);
+  --rail-haze: #95c5a345;
+  --rail-dust: #ffdf9c;
+  --rail-dust-glow: #fdbe7452;
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  contain: paint;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+body > #rail-atmosphere { display: none; }
+
+#rail-atmosphere[data-scene="title"] {
+  --rail-halo:
+    radial-gradient(ellipse 26% 31% at 77% 39%, #ffcf782e, transparent 76%),
+    radial-gradient(ellipse 39% 52% at 84% 57%, #df9f6421, transparent 77%);
+  --rail-haze: #82bfac52;
+}
+
+#rail-atmosphere[data-scene="table"] {
+  --rail-halo:
+    radial-gradient(ellipse 37% 52% at 83% 4%, #e7bd672a, transparent 78%),
+    radial-gradient(ellipse 48% 59% at 30% 100%, #6ba58927, transparent 77%);
+}
+
+#rail-atmosphere[data-scene="market"] {
+  --rail-halo:
+    radial-gradient(ellipse 43% 62% at 83% 12%, #f7bd7838, transparent 77%),
+    radial-gradient(ellipse 44% 40% at 14% 87%, #c9906321, transparent 72%);
+  --rail-haze: #b0a1763b;
+}
+
+#rail-atmosphere[data-scene="boss"] {
+  --rail-halo:
+    radial-gradient(ellipse 40% 52% at 87% 14%, #f78b513a, transparent 82%),
+    radial-gradient(ellipse 51% 50% at 11% 97%, #ba685928, transparent 76%);
+  --rail-haze: #ad826245;
+  --rail-dust: #ffc488;
+  --rail-dust-glow: #e27d5461;
+}
+
+.rail-atmosphere-lantern,
+.rail-atmosphere-mist,
+.rail-atmosphere-dust { position: absolute; inset: 0; }
+
+.rail-atmosphere-lantern {
+  opacity: .77;
+  background: var(--rail-halo);
+  animation: rail-lantern-breathe 16s ease-in-out infinite alternate;
+}
+
+.rail-atmosphere-mist {
+  inset: 21% -12% -18% 10%;
+  opacity: .63;
+  background:
+    radial-gradient(ellipse 45% 37% at 52% 78%, var(--rail-haze), transparent 78%),
+    radial-gradient(ellipse 36% 28% at 93% 32%, var(--rail-haze), transparent 76%);
+  animation: rail-mist-drift 27s ease-in-out -8s infinite alternate;
+}
+
+.rail-atmosphere-mote {
+  position: absolute;
+  inset-inline-start: var(--mote-x);
+  inset-block-start: var(--mote-y);
+  inline-size: var(--mote-size);
+  block-size: var(--mote-size);
+  border-radius: 50%;
+  opacity: 0;
+  background: var(--rail-dust);
+  box-shadow: 0 0 5px 1px var(--rail-dust-glow);
+  animation: rail-mote-drift var(--mote-duration) linear var(--mote-delay) infinite;
+}
+
+#rail-atmosphere[data-scene="title"] .rail-atmosphere-mote:nth-child(3n) { display: none; }
+#rail-atmosphere[data-paused] :is(.rail-atmosphere-lantern, .rail-atmosphere-mist, .rail-atmosphere-mote) { animation-play-state: paused; }
+
+.rail-atmosphere-response {
+  --response-lamp: #c3d3a35c;
+  --response-window: #b6d6ac36;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 30% at 83% 21%, var(--response-lamp), transparent 82%),
+    radial-gradient(ellipse 39% 15% at 91% 97%, var(--response-window), transparent 86%);
+}
+
+.rail-atmosphere-response[data-pulse="combo"] {
+  --response-lamp: #e495575e;
+  --response-window: #e69d653d;
+}
+
+.rail-atmosphere-response[data-pulse="clear"] {
+  --response-lamp: #ffd08a70;
+  --response-window: #edb66950;
+}
+
+@keyframes rail-lantern-breathe {
+  from { transform: translate3d(0, 0, 0) scale(1); opacity: .61; }
+  to { transform: translate3d(-1.5%, 1%, 0) scale(1.05); opacity: .94; }
+}
+
+@keyframes rail-mist-drift {
+  from { transform: translate3d(3%, 1%, 0) scale(1.04); opacity: .48; }
+  to { transform: translate3d(-7%, -6%, 0) scale(1.12); opacity: .72; }
+}
+
+@keyframes rail-mote-drift {
+  0%, 8% { transform: translate3d(0, 6px, 0); opacity: 0; }
+  28% { opacity: .24; }
+  47% { opacity: .62; }
+  73% { opacity: .23; }
+  100% { transform: translate3d(-33px, -28px, 0); opacity: 0; }
+}
+
+@media (orientation: landscape) and (max-height: 340px) {
+  #rail-atmosphere .rail-atmosphere-mote:nth-child(n+6) { display: none; }
+}
+
+@media (orientation: portrait) {
+  #rail-atmosphere, .rail-atmosphere-response { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-atmosphere-lantern, .rail-atmosphere-mist { animation: none; }
+  .rail-atmosphere-dust, .rail-atmosphere-response { display: none; }
+}
