@@ -1045,10 +1045,21 @@
     textTable.push([name, en, ja, ko]);
     return [id, { family, price, name, art, comparisonVersion: 11, packStockVersion: 10 }];
   }));
+  const marketRecruits = Object.fromEntries(crewRebuild.marketCards.map(({ id, names, description, special, price, art, growth }) => {
+    textTable.push(names, description);
+    return [id, Object.freeze({
+      id, name: names[0], description: description[0], special, price, art, family: 'utility', crewRole: 'economy',
+      marketSpecial: true, packStockVersion: 14, comparisonVersion: 12, lane: growth?.lane || 'coins',
+      ...(growth && { growthCap: growth.cap, growthStep: growth.step }),
+      crewTest: () => false,
+      points: ({ growth: count = 0 }) => growth ? count * growth.step : 0,
+      sourceCode: JSON.stringify({ special, growth }, null, 2),
+    })];
+  }));
   const byId = Object.freeze({ ...playedBalanceV10, ...Object.fromEntries(crewRebuild.rules.map(rule => {
     const [id] = rule;
     return [id, createCrewRabbit(playedBalanceV10[id] || recruits[id], rule)];
-  })) });
+  })), ...marketRecruits });
   const list = Object.freeze(Object.values(byId));
   const previousBalance = Object.freeze(Object.fromEntries(roster.filter(([id]) => Object.hasOwn(previousEffects, id))
     .map(row => [row[0], createArchivedRabbit([...row.slice(0, 7), ...previousEffects[row[0]]])])));

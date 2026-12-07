@@ -36,6 +36,9 @@
     for (const [label, amount] of rows) {
       line(details, label, `${amount > 0 ? '+' : ''}${number.format(amount)}`);
     }
+    if (payout.onTimeBonus > 0) {
+      line(details, '准点奖金', `+${number.format(payout.onTimeBonus)}`, 'station-payout-economy');
+    }
     const total = element('strong', 'station-payout-total-value', `${payout.total > 0 ? '+' : ''}${number.format(payout.total)}`);
     const earned = element('span', 'station-payout-earned');
     earned.append(total, ' ', element('span', 'station-payout-unit', '金币'));

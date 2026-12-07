@@ -85,6 +85,8 @@
   text-align: end;
 }
 
+.station-payout-economy :is(dt, dd) { color: var(--rail-mint, #b5e1bf); }
+
 .station-payout-breakdown > .station-payout-total {
   align-items: center;
   border-block-start: 1px dashed #a88c5e;

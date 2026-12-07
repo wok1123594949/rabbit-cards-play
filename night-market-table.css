@@ -196,6 +196,19 @@
   background: var(--ui-coin-icon) center / contain no-repeat;
 }
 
+.market-offer-economy > .market-spending-progress {
+  grid-column: 1 / -1;
+  font-weight: 650;
+}
+
+.market-offer-economy .market-spending-progress dd {
+  display: block;
+  color: var(--rail-mint, #b5e1bf);
+  font: inherit;
+}
+
+.market-offer-economy .market-spending-progress dd::before { content: none; }
+
 #market-content > .shop-actions {
   position: static;
   justify-content: space-between;

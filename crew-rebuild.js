@@ -191,7 +191,37 @@
     ['rabbit-royal-relay', '人头牌接驳员', 'Court Card Relay Operator', '絵札の連絡係', '그림 카드 연계원', 'high', 9, 'rabbit-crown-cousin'],
   ];
 
-  const catalog = Object.freeze({ rules, newCards });
+  const marketCards = [
+    {
+      id: 'rabbit-timetable-stoker', special: 'onTimePayout', price: 4, art: 'rabbit-furnace-apprentice',
+      names: ['准点司炉', 'Timetable Stoker', '定刻の機関助士', '정시 기관 조수'],
+      description: ['过站时还剩至少两次出牌，额外赚 2 金。', 'Earn 2 extra gold when you clear a station with at least two hands left.', '残り出牌回数が2回以上で駅をクリアすると、2ゴールド獲得。', '카드를 낼 기회를 두 번 이상 남기고 역을 통과하면 골드 2개를 더 얻습니다.'],
+    },
+    {
+      id: 'rabbit-purchase-foreman', special: 'spendGrowth', price: 5, art: 'rabbit-feast-auditor',
+      names: ['采购领班', 'Purchasing Foreman', '調達主任', '구매 반장'],
+      description: ['持有后，每家夜市花满 8 金，永久倍率 +1。每家一次，最高 +24。', 'While held, spend 8 gold in a market to gain +1 permanent multiplier. Once per market, up to +24.', '所持中、同じ夜市で8ゴールド使うと倍率が永続的に +1。夜市ごとに1回、最大 +24。', '보유 중 한 야시장에서 골드 8개를 쓰면 배수가 영구적으로 +1. 야시장마다 한 번, 최대 +24.'],
+      growth: { lane: 'factor', cap: 24, step: 1 },
+    },
+    {
+      id: 'rabbit-pack-inspector', special: 'packRerollDiscount', price: 5, art: 'rabbit-pocket-orchard',
+      names: ['开箱验票员', 'Pack Inspector', '開封検査係', '개봉 검표원'],
+      description: ['每家夜市首次付费开包后，下次付费刷新少花 2 金，最低 1 金。', 'Your first paid pack in each market makes the next paid reroll cost 2 less gold, to a minimum of 1.', '各夜市で最初に有料パックを開くと、次の有料入れ替えが2ゴールド引き。最低1ゴールド。', '야시장마다 처음 유료 팩을 열면 다음 유료 새로고침 비용이 골드 2개 줄어듭니다. 최소 골드 1개.'],
+    },
+    {
+      id: 'rabbit-ticket-appraiser', special: 'veteranSaleBonus', price: 4, art: 'rabbit-paper-deposit',
+      names: ['旧票估价师', 'Used Ticket Appraiser', '古切符の鑑定係', '헌 승차권 감정사'],
+      description: ['每家夜市首次卖出曾为你触发效果的其他伙伴，额外赚 2 金。', 'Earn 2 extra gold for the first sale of another companion that has triggered for you, once per market.', '各夜市で、効果を発動した別の仲間を初めて売ると、2ゴールド獲得。', '야시장마다 효과를 발동한 다른 동료를 처음 판매할 때 골드 2개를 더 얻습니다.'],
+    },
+    {
+      id: 'rabbit-transfer-dispatcher', special: 'veteranSaleGrowth', price: 5, art: 'rabbit-platform-dispatcher',
+      names: ['换乘调度员', 'Transfer Dispatcher', '乗り換え指令員', '환승 관제원'],
+      description: ['每家夜市首次卖出曾为你触发效果的其他伙伴，永久底分 +12，最高 +192。', 'The first sale of another companion that has triggered for you grants +12 permanent base points each market, up to +192.', '各夜市で、効果を発動した別の仲間を初めて売ると基礎点が永続的に +12。最大 +192。', '야시장마다 효과를 발동한 다른 동료를 처음 판매하면 기본 점수가 영구적으로 +12. 최대 +192.'],
+      growth: { lane: 'base', cap: 16, step: 12 },
+    },
+  ];
+
+  const catalog = Object.freeze({ rules, newCards, marketCards });
   root.BurrowCrewRebuild = catalog;
   if (typeof module === 'object' && module.exports) module.exports = catalog;
 })(globalThis);

@@ -629,7 +629,7 @@
     const action = {
       kind, id, slot, source, run: state, phase: state.phase, inventory: state[saleInventories[kind]].slice(),
       name: card.name,
-      price: game.sellPrice(kind, id),
+      price: game.saleRefund(state, kind, id),
       canSell: game.canSell(state, kind, id, slot),
     };
     return action.canSell || ownedUse(action) ? action : null;
@@ -1022,8 +1022,10 @@
     updateCoins(coinsShown);
     const payout = coinsShown === state.coins && (state.phase === 'shop' || state.phase === 'won') && state.payout;
     if (payout) {
-      const summary = `站台奖励 ${payout.base} + 剩余出牌 ${payout.unusedHands} + 利息 ${payout.interest} 金币`;
-      nodes['coin-wallet'].title = payout.bounty ? `${summary}\n终点赏金 +${payout.bounty} 金币` : summary;
+      const summary = [`站台奖励 ${payout.base} + 剩余出牌 ${payout.unusedHands} + 利息 ${payout.interest} 金币`];
+      if (payout.bounty) summary.push(`终点赏金 +${payout.bounty} 金币`);
+      if (payout.onTimeBonus) summary.push(`准点奖金 +${payout.onTimeBonus} 金币`);
+      nodes['coin-wallet'].title = summary.join('\n');
     } else nodes['coin-wallet'].removeAttribute('title');
     nodes['deck-count'].textContent = `余 ${state.draw.length} 张`;
     const records = [`车次号 ${state.seed}`];
@@ -2186,8 +2188,15 @@
     reroll.disabled = cost === null || state.coins < cost;
     if (cost === null) reroll.title = '当前无法刷新';
     else if (reroll.disabled) reroll.title = '金币不足';
-    else if (cost > 0 && !state.shopRerolls && state.companions.some(id => game.COMPANIONS[id].special === 'firstRerollDiscount')) {
-      reroll.title = '清账员已抵扣本次刷新费用';
+    else if (cost > 0) {
+      const discount = game.economyStatus(state).packDiscount ? '开箱验票员已抵扣本次刷新费用'
+        : !state.shopRerolls && state.companions.some(id => game.COMPANIONS[id].special === 'firstRerollDiscount') ? '清账员已抵扣本次刷新费用' : null;
+      const spending = marketSpendingHint(cost);
+      const details = [discount, spending].filter(Boolean).join('\n');
+      if (details) {
+        reroll.title = details;
+        reroll.setAttribute('aria-description', details);
+      }
     }
     actions.append(reroll);
     actions.append(button('button-primary', '选下一站', () => {
@@ -2334,7 +2343,14 @@
     return tip;
   }
 
-  function marketOfferEconomy(offer, price) {
+  function marketSpendingHint(additionalSpend) {
+    if (additionalSpend <= 0) return null;
+    const progress = game.marketSpendingProgress(state, additionalSpend);
+    if (!progress) return null;
+    return progress.afterRemaining ? `再花 ${number.format(progress.afterRemaining)} 金 · 永久倍率 +1` : '本次花费 · 永久倍率 +1';
+  }
+
+  function marketOfferEconomy(offer, price, spending) {
     const estimate = element('dl', 'market-offer-economy');
     const balance = state.coins - price;
     const interest = game.projectedInterest(state, balance, offer.id);
@@ -2344,6 +2360,11 @@
       stat.dataset.marketStat = key;
       stat.append(element('dt', '', label), element('dd', '', number.format(value)));
       estimate.append(stat);
+    }
+    if (spending) {
+      const progress = element('div', 'market-spending-progress');
+      progress.append(element('dt', 'sr-only', '采购领班'), i18n.effect(element('dd', ''), spending));
+      estimate.append(progress);
     }
     return estimate;
   }
@@ -2372,7 +2393,10 @@
       const companionNote = upgrade && (!blocked || blocked === '同行已满') ? sealUpgradeHint : blocked;
       const note = companion ? companionNote || (offer.recruitedStock && '调令补货，刷新时保留。') : control.dataset.effectNote;
       if (note) body.append(element('p', 'market-offer-note', note));
-      if (!companion && !consumable && !blocked) body.append(marketOfferEconomy(offer, price));
+      if (!blocked) {
+        const spending = marketSpendingHint(price);
+        if (spending || (!companion && !consumable)) body.append(marketOfferEconomy(offer, price, spending));
+      }
       tip.replaceChildren(body);
       marketOfferSource = control;
       tip.dataset.offerId = offer.id;
@@ -2417,7 +2441,7 @@
     face.toggleAttribute('data-market-reward', freePack || offer.recruitedStock);
     face.toggleAttribute('data-unaffordable', Boolean(blocked));
     face.toggleAttribute('data-can-preview-replacement', blocked === '同行已满' && offer.kind === 'companion' &&
-      Boolean(state.settlements.at(-1)?.comparison) && state.companions.some(id => state.coins + game.companionRefund(id) >= amount));
+      Boolean(state.settlements.at(-1)?.comparison) && state.companions.some(id => state.coins + game.saleRefund(state, 'companion', id) >= amount));
     if (blocked) face.dataset.effectNote = blocked;
     else if (pouchSlots.length) face.dataset.effectNote = '卡袋已满，拖到卡袋格替换。';
     else if (freePack) face.dataset.effectNote = '跳站奖励，本包免费。';

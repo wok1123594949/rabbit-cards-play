@@ -159,7 +159,8 @@
   const INTEREST_STEP = 6;
   const VAULT_INTEREST = 2;
   const PACK_CHOICE_COUNT = 3;
-  const PACK_STOCK_VERSION = 13;
+  const PACK_STOCK_VERSION = 14;
+  const OPEN_USE_PACK_STOCK = 13;
   const PRE_OPEN_USE_PACK_STOCK = 12;
   const PRE_DECKBUILD_PACK_STOCK = 11;
   const PLAYING_REPLACEMENT_COST = 2;
@@ -167,6 +168,15 @@
   const REPAIR_TARGET = 3;
   const REPAIR_TICKETS = Object.freeze(['fortune-ember', 'fortune-carbon-copy', 'fortune-relay-coat', 'fortune-brake-shoe']);
   const REROLL_COSTS = [3, 5];
+  const MARKET_SPEND_TARGET = 8;
+  const ON_TIME_HANDS = 2;
+  const ON_TIME_BONUS = 2;
+  const PACK_REROLL_DISCOUNT = 2;
+  const VETERAN_SALE_BONUS = 2;
+  const MARKET_GROWTH = new Set(['spendGrowth', 'veteranSaleGrowth']);
+  const VETERAN_STEPS = new Set(['companion', 'companionFactor', 'companionFinal', 'companionCoins', 'companionGrowth',
+    'companionUtility', 'cardReplay', 'stationEconomy']);
+  const EMPTY_MARKET_ECONOMY = Object.freeze({ spend: 0, packDiscount: 0, veteranSaleUsed: false });
   const SALE_KINDS = {
     companion: { field: 'companions', catalog: COMPANIONS },
     fortune: { field: 'fortunes', catalog: FORTUNE_INVENTORY },
@@ -473,6 +483,8 @@
       coins: deck?.coins ?? 4,
       companions: challenge?.banCompanions ? [] : (deck?.companions || ['lamplighter']).slice(),
       companionGrowth: {},
+      companionRecruitPlay: {},
+      marketEconomy: { ...EMPTY_MARKET_ECONOMY },
       fortunes: [],
       repairProgress: 0,
       passes: [],
@@ -834,6 +846,9 @@
       if (member === 'special' && companion.special === 'pairRefund') {
         file = 'engine.js';
         code = companionUtility.toString();
+      } else if (member === 'special' && Object.hasOwn(economyCode, companion.special)) {
+        file = 'engine.js';
+        code = economyCode[companion.special].toString();
       } else if (member === 'special' && companion.special) code = companion.sourceCode;
       else if (member === 'chance' && companion.chance) code = `${companion.sourceCode}\n\n${rollCompanionChance.toString()}`;
       else if (typeof companion[member] === 'function') code = member === 'seekCard' ? companion.seekCard.toString() : companion.sourceCode;
@@ -1315,11 +1330,11 @@
   function packPool(state, pack, stockVersion = PACK_STOCK_VERSION) {
     if (pack.pool === 'companion') {
       const stocked = new Set(shelfCompanions(state.offers));
-      return Object.values(COMPANIONS).filter(card => companionInMode(state.mode, card) &&
+      return Object.values(COMPANIONS).filter(card => companionInMode(state.mode, card) && (card.packStockVersion ?? 0) <= stockVersion &&
         !state.companions.includes(card.id) && !stocked.has(card.id));
     }
     const pool = pack.pool === 'planet' ? PLANETS : pack.pool === 'fortune' ? FORTUNES : FORTUNE_INVENTORY;
-    const sample = stockVersion >= PACK_STOCK_VERSION ? sampleWorkshopCards(state) : null;
+    const sample = stockVersion >= OPEN_USE_PACK_STOCK ? sampleWorkshopCards(state) : null;
     return Object.values(pool).filter(card => consumableAllowed(state, card) &&
       (stockVersion === PRE_DECKBUILD_PACK_STOCK ? card.effect.type !== 'suit-set' : !card.legacy) &&
       (!sample || (fortuneTargetCount(card.id)
@@ -1420,7 +1435,7 @@
   }
 
   function companionInMode(mode, card) {
-    return mode === 'blind' || (card.special !== 'firstRerollDiscount' && !workshopBuildFor(card.id));
+    return mode === 'blind' || (!card.marketSpecial && card.special !== 'firstRerollDiscount' && !workshopBuildFor(card.id));
   }
 
   function hiringBudget(state) {
@@ -1777,6 +1792,28 @@
     return best;
   }
 
+  function marketEconomyOffer(state, affordable, profile) {
+    if (state.mode !== 'blind') return null;
+    const economy = affordable.filter(card => card.crewRole === 'economy');
+    if (state.cleared.length === 1 && !state.shopRerolls) {
+      const earlyCash = economy.filter(card => card.price <= 5 &&
+        (card.special === 'onTimePayout' || ['florist', 'rabbit-ruby-ward', 'rabbit-rounding-change', 'rabbit-coal-basket', 'rabbit-return-porter'].includes(card.id)));
+      return earlyCash[0] || economy.find(card => card.price <= 5) || null;
+    }
+    const investment = economy.filter(card => card.marketSpecial && card.special !== 'onTimePayout');
+    if (state.cleared.length === 2 && !state.shopRerolls && investment.length) return investment[0];
+    const owned = new Set(profile.equipped.map(card => card.special));
+    const accounting = owned.has('spendGrowth') || owned.has('packRerollDiscount');
+    const transfer = owned.has('veteranSaleBonus') || owned.has('veteranSaleGrowth');
+    const roll = random(marketRng(state, 'economy'), 100);
+    const savingsPayoff = affordable.find(card => card.id === 'rabbit-gilded-seat');
+    if (savingsPayoff && !accounting && !transfer && roll < 70 && state.coins - savingsPayoff.price >= 18) return savingsPayoff;
+    if (roll >= (accounting || transfer ? 58 : 36)) return null;
+    const synergies = investment.find(card => (accounting && ['spendGrowth', 'packRerollDiscount'].includes(card.special)) ||
+      (transfer && ['veteranSaleBonus', 'veteranSaleGrowth'].includes(card.special)));
+    return synergies || investment[0] || bestCrewOffer(economy, profile) || null;
+  }
+
   function flexibleOffers(state, excluded = new Set()) {
     const offers = [];
     const challenge = challengeFor(state);
@@ -1787,6 +1824,7 @@
     const affordable = stock.filter(card => card.price <= hiringBudget(state));
     const profile = crewMarketProfile(state);
     const families = preferredCompanionFamilies(state);
+    const economy = marketEconomyOffer(state, affordable, profile);
     const companions = [];
     let recommendation;
     let pivot;
@@ -1797,7 +1835,7 @@
         (workshop?.crewRole === 'starter' && workshop) ||
         bestCrewOffer(affordable.filter(card => card.crewRole === 'starter'), profile);
       const growth = (workshop?.crewRole === 'growth' && workshop) || bestCrewOffer(affordable.filter(card => card.crewRole === 'growth'), profile);
-      const wild = (workshop && !['starter', 'growth'].includes(workshop.crewRole) && workshop) ||
+      const wild = economy || (workshop && !['starter', 'growth'].includes(workshop.crewRole) && workshop) ||
         bestCrewOffer(affordable.filter(card => ['echo', 'chance', 'payoff', 'economy'].includes(card.crewRole)), profile);
       for (const card of [starter, growth, wild].filter(Boolean)) companions.push(card);
       if (workshop && companions.includes(workshop)) recommendation = { card: workshop, reason: 'archetype' };
@@ -1808,7 +1846,8 @@
         pivot = pairPivotOffer(state, pool.filter(card => !companions.includes(card)));
         if (pivot) companions.push(pivot);
       }
-      if (!pivot && state.cleared.length <= EARLY_CREW_VISITS && state.companions.length < MAX_COMPANIONS) {
+      if (economy && companions.length < companionOfferCapacity(state) && !companions.includes(economy)) companions.push(economy);
+      if (!pivot && companions.length < companionOfferCapacity(state) && state.cleared.length <= EARLY_CREW_VISITS && state.companions.length < MAX_COMPANIONS) {
         const roles = new Set([...profile.equipped, ...companions].map(card => card.crewRole));
         const available = affordable.filter(card => !companions.includes(card) && card.crewRole);
         const supports = available.filter(card => !roles.has(card.crewRole));
@@ -1885,7 +1924,88 @@
     return offers.filter(offer => offer.kind === 'fortune' || offer.kind === 'planet').map(offer => offer.id);
   }
 
+  const economyCode = {
+    onTimePayout: stationEconomyBonus, spendGrowth: recordMarketSpend, packRerollDiscount: armPackRerollDiscount,
+    veteranSaleBonus: veteranSaleBenefits, veteranSaleGrowth: veteranSaleBenefits,
+  };
+
+  function economyCompanion(state, special, excludedId) {
+    if (state?.mode !== 'blind') return null;
+    const id = state.companions.find(id => id !== excludedId && COMPANIONS[id].special === special);
+    return id ? COMPANIONS[id] : null;
+  }
+
+  function marketSpendingProgress(state, additionalSpend = 0) {
+    if (state?.phase !== 'shop' || !Number.isSafeInteger(additionalSpend) || additionalSpend < 0) return null;
+    const companion = economyCompanion(state, 'spendGrowth');
+    const remaining = MARKET_SPEND_TARGET - (state.marketEconomy?.spend ?? 0);
+    if (!companion || !remaining || (state.companionGrowth[companion.id] ?? 0) >= companion.growthCap) return null;
+    return { remaining, afterRemaining: Math.max(0, remaining - additionalSpend) };
+  }
+
+  function appendEconomyTrace(state, companion, before, after, unit) {
+    if (before !== after) state.pendingTrace.push(traceStep('marketEconomy', companion.name, companion.description,
+      `COMPANIONS.${companion.id}.special`, before, after, unit));
+  }
+
+  function incrementMarketGrowth(growth, companion) {
+    const after = Math.min((growth[companion.id] ?? 0) + 1, companion.growthCap);
+    growth[companion.id] = after;
+    return after;
+  }
+
+  function recordMarketSpend(state, price) {
+    const progress = price > 0 && marketSpendingProgress(state, price);
+    if (!progress) return;
+    state.marketEconomy.spend = MARKET_SPEND_TARGET - progress.afterRemaining;
+    if (progress.afterRemaining) return;
+    const companion = economyCompanion(state, 'spendGrowth');
+    const before = state.companionGrowth[companion.id] ?? 0;
+    const after = incrementMarketGrowth(state.companionGrowth, companion);
+    appendEconomyTrace(state, companion, before, after, '倍');
+  }
+
+  function armPackRerollDiscount(state, price) {
+    if (state.mode !== 'blind' || !price || state.marketEconomy.packDiscount) return;
+    state.marketEconomy.packDiscount = economyCompanion(state, 'packRerollDiscount') ? 1 : 2;
+  }
+
+  function veteranInThisRoster(state, id) {
+    const recruited = state.companionRecruitPlay?.[id] ?? 0;
+    const prefix = `COMPANIONS.${id}.`;
+    for (let index = state.settlements.length - 1; index >= 0; index--) {
+      const { play, steps } = state.settlements[index];
+      if (play <= recruited) return false;
+      if (steps.some(step => VETERAN_STEPS.has(step.kind) && step.status === 'applied' && step.before !== step.after &&
+          step.source.startsWith(prefix))) return true;
+    }
+    return false;
+  }
+
+  function veteranSaleBenefits(state, id) {
+    if (state?.phase !== 'shop' || state.mode !== 'blind' || state.pack || state.marketEconomy?.veteranSaleUsed ||
+        !state.companions.includes(id)) return null;
+    const appraiser = economyCompanion(state, 'veteranSaleBonus', id);
+    const dispatcher = economyCompanion(state, 'veteranSaleGrowth', id);
+    return (appraiser || dispatcher) && veteranInThisRoster(state, id) ? { appraiser, dispatcher } : null;
+  }
+
+  function economyStatus(state) {
+    const growth = economyCompanion(state, 'spendGrowth');
+    return {
+      spend: state?.phase === 'shop' ? state.marketEconomy?.spend ?? 0 : 0,
+      spendTarget: MARKET_SPEND_TARGET,
+      spendGrowth: growth ? state.companionGrowth[growth.id] ?? 0 : 0,
+      packDiscount: packRerollCompanion(state) ? PACK_REROLL_DISCOUNT : 0,
+      veteranSaleAvailable: state?.phase === 'shop' && state.companions.some(id => {
+        const benefits = veteranSaleBenefits(state, id);
+        return Boolean(benefits?.appraiser || benefits?.dispatcher);
+      }),
+    };
+  }
+
   function openShop(state) {
+    state.marketEconomy = { ...EMPTY_MARKET_ECONOMY };
     state.offers = makeOffers(state);
     const reserved = state.offers.find(offer => offer.recruitedStock);
     if (reserved) appendSkipTrace(state, skipRewardInfo('crew-recruit', { family: reserved.family }), 0, 1, '位');
@@ -1905,31 +2025,43 @@
     return id ? COMPANIONS[id] : null;
   }
 
+  function packRerollCompanion(state) {
+    if (state?.phase !== 'shop' || state.marketEconomy?.packDiscount !== 1) return null;
+    return economyCompanion(state, 'packRerollDiscount');
+  }
+
   function rerollCost(state) {
     const base = REROLL_COSTS[state.shopRerolls];
     if (state.mode !== 'blind' || state.phase !== 'shop' || state.pack || base === undefined) return null;
-    return state.skipRewards?.marketRerolls ? 0 : Math.max(1, base - Number(hasPass(state, 'reroll')) - (firstRerollCompanion(state) ? 2 : 0));
+    return state.skipRewards?.marketRerolls ? 0 : Math.max(1, base - Number(hasPass(state, 'reroll')) -
+      (firstRerollCompanion(state) ? 2 : 0) - (packRerollCompanion(state) ? PACK_REROLL_DISCOUNT : 0));
   }
 
   function rerollShop(state) {
     const cost = rerollCost(state);
     if (cost === null || state.coins < cost) return false;
     const companion = firstRerollCompanion(state);
+    const packInspector = packRerollCompanion(state);
     if (cost === 0) {
       const before = state.skipRewards.marketRerolls;
       state.skipRewards.marketRerolls--;
       state.pendingTrace.push(traceStep('skipReward', SKIP_REWARDS['market-coupon'].name, '本次夜市刷新免费。',
         'SKIP_REWARDS.market-coupon', before, before - 1, '次'));
-    } else if (companion) {
+    } else if (companion || packInspector) {
       const normalCost = Math.max(1, REROLL_COSTS[state.shopRerolls] - Number(hasPass(state, 'reroll')));
-      const saved = normalCost - cost;
-      if (saved) state.pendingTrace.push(traceStep('companionUtility', companion.name, `本次刷新少花 ${saved} 枚金币。`,
-        `COMPANIONS.${companion.id}.special`, normalCost, cost, '枚'));
+      const discounted = companion ? Math.max(1, normalCost - 2) : normalCost;
+      if (discounted < normalCost) state.pendingTrace.push(traceStep('companionUtility', companion.name, `本次刷新少花 ${normalCost - discounted} 枚金币。`,
+        `COMPANIONS.${companion.id}.special`, normalCost, discounted, '枚'));
+      if (packInspector) {
+        state.marketEconomy.packDiscount = 2;
+        appendEconomyTrace(state, packInspector, discounted, cost, '枚');
+      }
     }
     const rotating = new Set(['companion', 'fortune', 'planet']);
     const excluded = new Set([...state.shopSeenCompanions, ...state.shopSeenConsumables]);
     state.shopRerolls++;
     state.coins -= cost;
+    recordMarketSpend(state, cost);
     const fresh = flexibleOffers(state, excluded);
     const held = state.offers.filter(offer => offer.recruitedStock || !rotating.has(offer.kind));
     state.offers = [...fresh, ...held];
@@ -1945,12 +2077,18 @@
     return Math.min(cap, Math.floor(balance / INTEREST_STEP));
   }
 
+  function stationEconomyBonus(state) {
+    return state?.handsLeft >= ON_TIME_HANDS && economyCompanion(state, 'onTimePayout') ? ON_TIME_BONUS : 0;
+  }
+
   function stagePayout(state) {
     const base = state.stage.reward;
     const unusedHands = state.handsLeft;
     const interest = projectedInterest(state, state.coins) ?? 0;
     const bounty = state.stage.blindType === 'boss' ? (state.skipRewards?.bounty || 0) : 0;
-    return { base, unusedHands, interest, ...(bounty && { bounty }), total: base + unusedHands + interest + bounty };
+    const onTimeBonus = stationEconomyBonus(state);
+    return { base, unusedHands, interest, ...(bounty && { bounty }), ...(onTimeBonus && { onTimeBonus }),
+      total: base + unusedHands + interest + bounty + onTimeBonus };
   }
 
   function finalStageCleared(state) {
@@ -1963,13 +2101,21 @@
 
   function collectPayout(state) {
     if (state?.phase !== 'payout' || !state.payout) return false;
-    const { total, bounty } = state.payout;
+    const { total, bounty = 0, onTimeBonus = 0 } = state.payout;
+    const rewards = [];
+    const paid = state.coins + total;
+    if (onTimeBonus) {
+      const stoker = economyCompanion(state, 'onTimePayout');
+      rewards.push(traceStep('stationEconomy', stoker.name, stoker.description,
+        `COMPANIONS.${stoker.id}.special`, paid - bounty - onTimeBonus, paid - bounty, '枚'));
+    }
     if (bounty) {
       const reward = skipRewardInfo('terminus-bounty');
-      const paid = state.coins + total;
-      const steps = traceStep('skipReward', reward.name, reward.detail, 'SKIP_REWARDS.terminus-bounty', paid - bounty, paid, '枚');
+      rewards.push(traceStep('skipReward', reward.name, reward.detail, 'SKIP_REWARDS.terminus-bounty', paid - bounty, paid, '枚'));
+    }
+    if (rewards.length) {
       for (const trace of new Set([state.last.trace, state.settlements.at(-1).steps])) {
-        trace.splice(trace.length - 1, 0, { ...steps });
+        trace.splice(trace.length - 1, 0, ...rewards.map(step => ({ ...step })));
       }
     }
     state.earned += total;
@@ -2422,7 +2568,7 @@
     let bestKeepsBuild = false;
     for (const sellId of choices) {
       const slot = state.companions.indexOf(sellId);
-      const coins = state.coins + companionRefund(sellId);
+      const coins = state.coins + saleRefund(state, 'companion', sellId);
       if (!canSell(state, 'companion', sellId, slot) || coins < price) continue;
       const remaining = state.companions.filter(held => held !== sellId);
       const keepsBuild = upgradeReader ? sellId === 'rabbit-seal-reader'
@@ -2430,9 +2576,14 @@
         : partner !== sellId || Boolean(marketBuildFit({ ...state, companions: remaining }, offer)?.partnerId);
       // A newly recruited companion is added at the end of the lineup.
       const companions = [...remaining, id];
-      const after = replayComparison({ ...forecast, companions }, companions, COMPARISON_VERSION);
+      const growth = { ...forecast.companionGrowth };
+      const dispatcher = veteranSaleBenefits(state, sellId)?.dispatcher;
+      const buyer = economyCompanion(state, 'spendGrowth', sellId);
+      if (dispatcher) incrementMarketGrowth(growth, dispatcher);
+      if (buyer && marketSpendingProgress(state, price)?.afterRemaining === 0) incrementMarketGrowth(growth, buyer);
+      const after = replayComparison({ ...forecast, companions, companionGrowth: growth }, companions, COMPARISON_VERSION);
       const growthLost = state.companionGrowth[sellId] || 0;
-      const pivotAfter = pivotForecast && replayComparison({ ...pivotForecast, companions }, companions, COMPARISON_VERSION);
+      const pivotAfter = pivotForecast && replayComparison({ ...pivotForecast, companions, companionGrowth: growth }, companions, COMPARISON_VERSION);
       const score = pivotAfter ? pivotAfter.score : after.score;
       const bestScore = best?.pivot?.after ?? best?.after;
       const scoresBetter = best && (score > bestScore || (score === bestScore &&
@@ -2475,13 +2626,19 @@
     return Boolean(purchasableOffer(state, id, options?.replaceSlot));
   }
 
+  function recruitCompanion(state, id) {
+    state.companions.push(id);
+    state.companionRecruitPlay[id] = state.plays;
+  }
+
   function buy(state, id, options) {
     const replaceSlot = options?.replaceSlot;
     const offer = purchasableOffer(state, id, replaceSlot);
     if (!offer) return false;
     const price = effectiveOfferPrice(state, offer);
+    recordMarketSpend(state, price);
     if (offer.kind === 'companion') {
-      state.companions.push(id);
+      recruitCompanion(state, id);
       if (state.skipRewards?.hireCredit) {
         const reward = SKIP_REWARDS['hire-credit'];
         const saved = offer.price - price;
@@ -2491,6 +2648,7 @@
       }
     } else if (offer.kind === 'pass') state.passes.push(id);
     else if (offer.kind === 'pack') {
+      armPackRerollDiscount(state, price);
       state.pack = { id, choices: packChoices(state, PACKS[id]), stockVersion: PACK_STOCK_VERSION };
       if (id === 'pack-fog' && state.skipRewards.giftPack) {
         state.skipRewards.giftPack = 0;
@@ -2557,10 +2715,11 @@
           state.handOrder = state.handOrder.map(cardId => cardId === selection ? picked.id : cardId);
           if (state.searchedCardId === selection) state.searchedCardId = null;
           state.coins -= PLAYING_REPLACEMENT_COST;
+          recordMarketSpend(state, PLAYING_REPLACEMENT_COST);
         }
       } else if (pack.pool === 'companion') {
         if (selection !== undefined || state.companions.includes(id) || !companionInMode(state.mode, card)) return false;
-        state.companions.push(id);
+        recruitCompanion(state, id);
       } else {
         if (!canUsePackFortune(state, id, selection)) return false;
         applyFortune(state, card, selection);
@@ -2570,16 +2729,22 @@
     return true;
   }
 
-  function sellPrice(kind, id) {
+  function sellPrice(kind, id, state) {
+    if (state) return saleRefund(state, kind, id);
     if (!knownId(SALE_KINDS, kind)) return 0;
     const { catalog } = SALE_KINDS[kind];
     if (!knownId(catalog, id)) return 0;
     return Math.floor(catalog[id].price / 2);
   }
 
+  function saleRefund(state, kind, id) {
+    const base = sellPrice(kind, id);
+    return base && kind === 'companion' && veteranSaleBenefits(state, id)?.appraiser ? base + VETERAN_SALE_BONUS : base;
+  }
+
   function canSell(state, kind, id, slot, expectedInventory) {
     if ((state?.phase !== 'play' && state?.phase !== 'shop') || state.pendingDraw || state.pack) return false;
-    const refund = sellPrice(kind, id);
+    const refund = saleRefund(state, kind, id);
     if (!refund || !Number.isSafeInteger(slot) || slot < 0) return false;
     if (!Number.isSafeInteger(state.coins) || state.coins < 0 || !Number.isSafeInteger(state.coins + refund)) return false;
     const inventory = state[SALE_KINDS[kind].field];
@@ -2591,9 +2756,28 @@
 
   function sell(state, kind, id, slot, expectedInventory) {
     if (!canSell(state, kind, id, slot, expectedInventory)) return false;
+    const refund = saleRefund(state, kind, id);
+    const benefits = kind === 'companion' && veteranSaleBenefits(state, id);
+    if (benefits) {
+      state.marketEconomy.veteranSaleUsed = true;
+      const { appraiser, dispatcher } = benefits;
+      const baseCoins = state.coins + sellPrice(kind, id);
+      if (appraiser) appendEconomyTrace(state, appraiser, baseCoins, baseCoins + VETERAN_SALE_BONUS, '枚');
+      if (dispatcher) {
+        const growth = state.companionGrowth;
+        const before = growth[dispatcher.id] ?? 0;
+        const after = incrementMarketGrowth(growth, dispatcher);
+        appendEconomyTrace(state, dispatcher, before * dispatcher.growthStep, after * dispatcher.growthStep, '分');
+      }
+    }
     state[SALE_KINDS[kind].field].splice(slot, 1);
-    if (kind === 'companion') delete state.companionGrowth[id];
-    state.coins += sellPrice(kind, id);
+    if (kind === 'companion') {
+      delete state.companionGrowth[id];
+      delete state.companionRecruitPlay[id];
+      if (state.phase === 'shop' && COMPANIONS[id].special === 'spendGrowth' && state.marketEconomy.spend < MARKET_SPEND_TARGET) state.marketEconomy.spend = 0;
+      if (state.phase === 'shop' && COMPANIONS[id].special === 'packRerollDiscount' && state.marketEconomy.packDiscount === 1) state.marketEconomy.packDiscount = 2;
+    }
+    state.coins += refund;
     return true;
   }
 
@@ -2609,8 +2793,8 @@
     return true;
   }
 
-  function companionRefund(id) {
-    return sellPrice('companion', id);
+  function companionRefund(id, state) {
+    return sellPrice('companion', id, state);
   }
 
   function sellCompanion(state, id) {
@@ -2635,6 +2819,7 @@
     state.skipRewards.hireCredit = 0;
     state.skipRewards.giftPack = 0;
     state.skipRewards.recruitFamily = null;
+    state.marketEconomy = { ...EMPTY_MARKET_ECONOMY };
     openRoutes(state, routes);
     return true;
   }
@@ -2769,10 +2954,13 @@
     if (!validLastHand(raw.lastHand)) return null;
     if (!validLoadout(raw.companions, COMPANIONS, challenge?.banCompanions ? 0 : MAX_COMPANIONS)) return null;
     const companionGrowth = raw.companionGrowth ?? {};
+    const companionRecruitPlay = raw.companionRecruitPlay ?? {};
+    const marketEconomy = raw.marketEconomy ?? { ...EMPTY_MARKET_ECONOMY };
     const redrawSeekUsed = raw.redrawSeekUsed ?? false;
     const searchedCardId = raw.searchedCardId ?? null;
     const companionUsed = raw.companionUsed ?? {};
     if (!validCompanionGrowth(companionGrowth, raw.companions, null) || typeof redrawSeekUsed !== 'boolean' || (redrawSeekUsed && !swapsUsed)) return null;
+    if (!validCompanionRecruitPlay(companionRecruitPlay, raw) || !validMarketEconomy(marketEconomy, raw)) return null;
     if (searchedCardId !== null && (!redrawSeekUsed || raw.phase !== 'play' || !raw.hand.some(card => card.id === searchedCardId))) return null;
     if (!validCompanionUsage(companionUsed, null)) return null;
     const fortunes = raw.fortunes ?? [];
@@ -2783,10 +2971,10 @@
     if (!validLoadout(passes, PASSES, mode === 'blind' ? Object.keys(PASSES).length : 0) || !passes.every(id => passAllowed(raw, PASSES[id]))) return null;
     if (!validInventory(fortunes, FORTUNE_INVENTORY, mode === 'blind' ? fortuneCapacity(raw) : 0)) return null;
     if (!validTrace(savedTrace)) return null;
-    const pendingTrace = savedTrace.filter(step => step.kind === 'companionRedraw' || isShopDiscount(step) || isSkipRewardStep(step) || (step.kind === 'fortune' &&
+    const pendingTrace = savedTrace.filter(step => step.kind === 'companionRedraw' || isShopDiscount(step) || isMarketEconomyStep(step) || isSkipRewardStep(step) || (step.kind === 'fortune' &&
       !(step.source === 'useFortune.fortune-ember' && step.unit === '格') &&
       !(step.source === 'useFortune.fortune-note' && step.unit === '级')));
-    if (mode !== 'blind' && pendingTrace.some(step => step.kind === 'fortune' || isShopDiscount(step) || isSkipRewardStep(step))) return null;
+    if (mode !== 'blind' && pendingTrace.some(step => step.kind === 'fortune' || isShopDiscount(step) || isMarketEconomyStep(step) || isSkipRewardStep(step))) return null;
     const redrawSteps = pendingTrace.filter(step => step.kind === 'companionRedraw');
     if (redrawSteps.length && (redrawSteps.length !== 1 || !redrawSeekUsed || raw.phase !== 'play')) return null;
     if (!Array.isArray(settlements) || !settlements.every(validSettlement)) return null;
@@ -2829,9 +3017,10 @@
     const handOrder = liveHandOrder(raw.handOrder, raw.hand);
     const { relics, items, armedItem, lantern, comparisonVersion, ...saved } = raw;
     const currentGrowth = Object.fromEntries(Object.entries(companionGrowth)
-      .filter(([id]) => COMPANIONS[id].grow).map(([id, count]) => [id, Math.min(count, COMPANIONS[id].growthCap)]));
+      .filter(([id]) => COMPANIONS[id].grow || MARKET_GROWTH.has(COMPANIONS[id].special))
+      .map(([id, count]) => [id, Math.min(count, COMPANIONS[id].growthCap)]));
     const currentUsage = Object.fromEntries(Object.entries(companionUsed).filter(([id]) => STATION_SUPPORT.has(COMPANIONS[id].special)));
-    const state = { ...saved, buildRules: BUILD_RULES_VERSION, tutorial: raw.tutorial ?? true, mode, deckId, challengeId, endless, fortunes, passes, pack, pendingDraw, pendingTrace, planetLevels, handOrder, skipped, companionGrowth: currentGrowth, companionUsed: currentUsage, redrawSeekUsed, searchedCardId, skipRewards,
+    const state = { ...saved, buildRules: BUILD_RULES_VERSION, tutorial: raw.tutorial ?? true, mode, deckId, challengeId, endless, fortunes, passes, pack, pendingDraw, pendingTrace, planetLevels, handOrder, skipped, companionGrowth: currentGrowth, companionRecruitPlay, marketEconomy, companionUsed: currentUsage, redrawSeekUsed, searchedCardId, skipRewards,
       swapsUsed, shopRerolls, shopSeenCompanions, shopSeenConsumables, repairProgress, payout, deck: [...deck.values()], offers: offers.map(restoreOffer), last: restoreResult(raw.last),
       settlements: settlements.map(restoreSettlement), stage, routes: routes.map(option => stageInfo(option, raw)) };
     if (pack !== null && !validPack(state)) return null;
@@ -2858,7 +3047,7 @@
     if (!state.payout || state.score < stage.target || state.cleared.at(-1) !== stage.id || checkpoint?.stageId !== stage.id ||
         checkpoint.score !== state.score || checkpoint.target !== stage.target || state.shopRerolls) return false;
     const expected = earnedPayout(state) || { base: 0, unusedHands: 0, interest: 0, total: 0 };
-    return ['base', 'unusedHands', 'interest', 'bounty', 'total'].every(key => state.payout[key] === expected[key]);
+    return ['base', 'unusedHands', 'interest', 'bounty', 'onTimeBonus', 'total'].every(key => state.payout[key] === expected[key]);
   }
 
   function packedCardRound(id) {
@@ -2966,9 +3155,11 @@
   function validPayout(value, state) {
     const interestCap = MAX_INTEREST + (hasPass(state, 'interest') ? VAULT_INTEREST : 0);
     const bounty = value?.bounty ?? 0;
+    const onTimeBonus = value?.onTimeBonus ?? 0;
     return value && ['base', 'unusedHands', 'interest', 'total'].every(key => Number.isSafeInteger(value[key]) && value[key] >= 0)
       && (!bounty || (bounty === SKIP_REWARDS['terminus-bounty'].amount && activeStage(state)?.blindType === 'boss'))
-      && value.interest <= interestCap && value.total === value.base + value.unusedHands + value.interest + bounty;
+      && (!onTimeBonus || (onTimeBonus === ON_TIME_BONUS && state.mode === 'blind' && value.unusedHands >= ON_TIME_HANDS))
+      && value.interest <= interestCap && value.total === value.base + value.unusedHands + value.interest + bounty + onTimeBonus;
   }
 
   function validUpgrades(upgrades) {
@@ -2988,7 +3179,7 @@
     return growth && typeof growth === 'object' && !Array.isArray(growth) &&
       Object.entries(growth).every(([id, count]) => {
         if (!companions.includes(id) || !Number.isSafeInteger(count) || count < 0) return false;
-        const accepts = card => card?.grow && count <= card.growthCap;
+        const accepts = card => (card?.grow || MARKET_GROWTH.has(card?.special)) && count <= card.growthCap;
         return version === null ? accepts(COMPANIONS[id]) || accepts(VARIETY_COMPANIONS[id]) || accepts(PRE_PLAYED_COMPANIONS[id])
           : accepts(companionBalance(id, version));
       });
@@ -3001,6 +3192,19 @@
         return version === null ? STATION_SUPPORT.has(COMPANIONS[id].special) || STATION_SUPPORT.has(PRE_PLAYED_COMPANIONS[id]?.special)
           : STATION_SUPPORT.has(companionBalance(id, version)?.special);
       });
+  }
+
+  function validCompanionRecruitPlay(recruitPlay, state) {
+    return recruitPlay && typeof recruitPlay === 'object' && !Array.isArray(recruitPlay) &&
+      Object.entries(recruitPlay).every(([id, play]) => state.companions.includes(id) && Number.isSafeInteger(play) && play >= 0 && play <= state.plays);
+  }
+
+  function validMarketEconomy(market, state) {
+    const { spend, packDiscount, veteranSaleUsed } = market ?? {};
+    if (!Number.isInteger(spend) || spend < 0 || spend > MARKET_SPEND_TARGET || ![0, 1, 2].includes(packDiscount) || typeof veteranSaleUsed !== 'boolean') return false;
+    if (state.mode !== 'blind' || state.phase !== 'shop') return !spend && !packDiscount && !veteranSaleUsed;
+    if (spend && spend < MARKET_SPEND_TARGET && !economyCompanion(state, 'spendGrowth')) return false;
+    return packDiscount !== 1 || Boolean(economyCompanion(state, 'packRerollDiscount'));
   }
 
   function validInventory(ids, catalog, max) {
@@ -3029,7 +3233,7 @@
     if (state.mode !== 'blind' || state.phase !== 'shop' || !knownId(PACKS, id) || !hasPackSpace(state, PACKS[id])) return false;
     if (!state.offers.some(offer => offer.kind === 'pack' && offer.id === id && offer.sold)) return false;
     if (!Array.isArray(choices) || choices.length !== PACK_CHOICE_COUNT) return false;
-    if (![PRE_DECKBUILD_PACK_STOCK, PRE_OPEN_USE_PACK_STOCK, PACK_STOCK_VERSION].includes(stockVersion)) return false;
+    if (![PRE_DECKBUILD_PACK_STOCK, PRE_OPEN_USE_PACK_STOCK, OPEN_USE_PACK_STOCK, PACK_STOCK_VERSION].includes(stockVersion)) return false;
     const expected = packChoices(state, PACKS[id], stockVersion);
     return expected.length === PACK_CHOICE_COUNT && expected.every((choice, index) => choice === choices[index]);
   }
@@ -3082,6 +3286,21 @@
     if (step.kind !== 'companionUtility' || step.unit !== '枚' || step.status !== 'applied') return false;
     const [group, id, member] = step.source.split('.');
     return group === 'COMPANIONS' && member === 'special' && knownId(PRE_PLAYED_COMPANIONS, id) && PRE_PLAYED_COMPANIONS[id].special === 'firstRerollDiscount';
+  }
+
+  function isMarketEconomyStep(step) {
+    if (step.kind !== 'marketEconomy' || step.status !== 'applied' || step.before < 0 || step.after < 0) return false;
+    const [group, id, member] = step.source.split('.');
+    if (group !== 'COMPANIONS' || member !== 'special' || !knownId(COMPANIONS, id)) return false;
+    const companion = COMPANIONS[id];
+    const difference = step.after - step.before;
+    switch (companion.special) {
+      case 'spendGrowth': return step.unit === '倍' && difference === 1 && step.after <= companion.growthCap;
+      case 'packRerollDiscount': return step.unit === '枚' && difference < 0 && difference >= -PACK_REROLL_DISCOUNT && step.after >= 1;
+      case 'veteranSaleBonus': return step.unit === '枚' && difference === VETERAN_SALE_BONUS;
+      case 'veteranSaleGrowth': return step.unit === '分' && difference === companion.growthStep && step.after <= companion.growthCap * companion.growthStep;
+      default: return false;
+    }
   }
 
   function isSkipRewardStep(step) {
@@ -3161,7 +3380,8 @@
 
   const api = {
     newRun, preview, play, drawAfterPlay, collectPayout, swap, repairStatus, repairTicket, setHandOrder, offerPrice, projectedInterest, previewCompanionReplacement,
-    canBuy, buy, sell, canSell, sellPrice, sellCompanion, companionRefund, moveCompanion,
+    canBuy, buy, sell, canSell, sellPrice, saleRefund, sellCompanion, companionRefund, moveCompanion,
+    economyStatus, marketSpendingProgress, stationEconomyBonus,
     leaveShop, chooseRoute, skipBlind, routeSchedule, upcomingTerminal, terminalPlayRestriction, terminalRedrawProblem,
     pendingSkipRewards, restore, rankLabel, rankPoints, ruleFor, traceSource, comparisonContext, compare, handDiscovered, handStats,
     canUseFortune, useFortune, fortuneCard, fortuneTargetCount, fortuneTargetCards, canSelectFortuneTarget, rerollCost, rerollShop, packChoice, takePack, canAddPlayingPack, canReplacePlayingPack, totalRounds, continueAfterWin, planetUpgradeLimit,
