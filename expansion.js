@@ -29,7 +29,7 @@
     [{
       id: 'rail-rainboss', name: '双雨闸门', description: '开闸兔拎着两把颜色不同的钥匙，等你沿两侧的桥面走来。',
       ruleLabel: '红黑各至少两张时底分 +14。至少三张且全为同色时底分 −12。',
-      target: 630, reward: 5, art: 'keeper', scene: 'willow', hands: 4, blindType: 'boss', chapter: 1,
+      target: 630, reward: 5, art: 'keeper', scene: 'rainboss', hands: 4, blindType: 'boss', chapter: 1,
       points: ({ cards, colors }) => {
         const red = countRed(cards);
         if (red >= 2 && cards.length - red >= 2) return 14;
@@ -276,23 +276,62 @@
     },
   ]);
 
+  const terminalRuleTypes = {
+    load: {
+      applies: ({ scoringCards }) => scoringCards.length === 3 || scoringCards.length === 4,
+      label: amount => `三张或四张牌计分，底分 +${amount}。`,
+    },
+    transfer: {
+      applies: ({ scoringCards }) => scoringCards.length >= 2 && scoringCards.length <= 4,
+      label: amount => `两至四张牌计分，底分 +${amount}。`,
+    },
+    switch: {
+      applies: ({ changed }) => changed,
+      label: amount => `与上一手牌型不同，底分 +${amount}。`,
+    },
+    enchantment: {
+      applies: ({ scoringCards }) => scoringCards.some(enhanced),
+      label: amount => `有附魔牌计分，底分 +${amount}。`,
+    },
+  };
+
+  const TERMINAL_RULES_V2 = indexed([
+    ['rail-rainboss', 'load', 22], ['rail-inkboss', 'switch', 24], ['rail-clockboss', 'transfer', 28],
+    ['rail-canalswitch', 'enchantment', 30], ['rail-reverseweigh', 'switch', 34], ['rail-counterweight', 'load', 52],
+    ['rail-coppercog', 'enchantment', 38], ['rail-mossterminal', 'switch', 38],
+    ['endless-brassweigh', 'load', 38], ['endless-latechime', 'switch', 38], ['endless-doublechord', 'enchantment', 38],
+  ].map(([id, kind, amount]) => {
+    const { applies, label } = terminalRuleTypes[kind];
+    return {
+      id, kind, ruleLabel: label(amount),
+      points: context => applies(context) ? amount : 0,
+      sourceCode: `${JSON.stringify({ kind, amount }, null, 2)}\n\n${applies.toString()}`,
+    };
+  }));
+
+  const TERMINAL_CONSTRAINTS = Object.fromEntries([
+    [['rail-inkboss', 'endless-latechime'], 'no-repeat', '不能连续打出相同牌型，高牌除外。'],
+    [['rail-clockboss', 'endless-brassweigh'], 'minimum-three', '每手至少出三张牌。手牌不足三张时，全部打出。'],
+    [['rail-mossterminal', 'endless-doublechord'], 'first-play', '第一手出牌前不能换牌。'],
+  ].flatMap(([ids, kind, ruleLabel]) => ids.map(id => [id, { id, kind, ruleLabel }])));
+
   const DECKS = indexed([
     {
       id: 'standard', name: '雨灯牌组', description: '带四枚金币和站台灯员出发，首站有两次换牌机会。',
       art: 'lantern', coins: 4, companions: ['lamplighter'],
     },
     {
-      id: 'dew', name: '采露牌组', description: '三枚金币和站台灯员。首站可换三次牌，四张牌自带听雨纹。',
+      id: 'dew', name: '采露牌组', description: '三枚金币和站台灯员。首站可换三次牌，四张牌自带火花纹。',
       art: 'garden', coins: 3, startSwaps: 3, companions: ['lamplighter'],
-      markCards: { 'spades-4': 'rain', 'hearts-7': 'rain', 'clubs-8': 'rain', 'diamonds-11': 'rain' },
+      markCards: { 'spades-4': 'saffron', 'hearts-7': 'saffron', 'clubs-8': 'saffron', 'diamonds-11': 'saffron' },
     },
     {
-      id: 'patrol', name: '巡线牌组', description: '带两枚金币和巡轨员出发，四张牌已上青釉，首站有一次换牌机会。',
+      id: 'patrol', name: '巡线牌组', description: '带两枚金币和巡轨员出发，四张牌自带火花纹，首站可换一次牌。',
       art: 'keeper', coins: 2, startSwaps: 1, companions: ['ranger'],
-      finishCards: { 'spades-6': 'glazed', 'hearts-9': 'glazed', 'clubs-11': 'glazed', 'diamonds-13': 'glazed' },
+      markCards: { 'spades-6': 'saffron', 'hearts-9': 'saffron', 'clubs-11': 'saffron', 'diamonds-13': 'saffron' },
     },
     {
-      id: 'goldleaf', name: '拾金牌组', description: '八枚金币和六张带返程纹的牌。起初独行，可以在夜市招募伙伴。',
+      id: 'goldleaf', name: '拾金牌组', description: '八枚金币和六张带车票纹的牌。起初独行，可以在夜市招募伙伴。',
       art: 'king', coins: 8, companions: [],
       markCards: {
         'spades-5': 'fare', 'hearts-5': 'fare', 'clubs-5': 'fare', 'diamonds-5': 'fare',
@@ -300,13 +339,13 @@
       },
     },
     {
-      id: 'moonpost', name: '月邮牌组', description: '带三枚金币和行车记事员出发，三张牌自带铜刷面。',
+      id: 'moonpost', name: '月邮牌组', description: '带三枚金币和行车记事员出发，三张牌自带青芽纹。',
       art: 'moon', coins: 3, companions: ['scribe'],
-      finishCards: { 'spades-8': 'brushed', 'clubs-12': 'brushed', 'diamonds-14': 'brushed' },
+      markCards: { 'spades-8': 'mint', 'clubs-12': 'mint', 'diamonds-14': 'mint' },
     },
     {
-      id: 'switchyard', name: '岔道牌组', description: '带三枚金币和行车记事员出发。两张牌带火漆复打面，两张牌带铜闸留纹。',
-      art: 'keeper', coins: 3, companions: ['scribe'],
+      id: 'switchyard', name: '岔道牌组', description: '带三枚金币和行车记事员出发。两张牌带火漆面，两张牌带铜亮面。',
+      art: 'final-workshop-switchtrack', coins: 3, companions: ['scribe'],
       finishCards: { 'spades-9': 'relay-coat', 'diamonds-4': 'relay-coat', 'clubs-8': 'brake-shoe', 'hearts-3': 'brake-shoe' },
     },
   ]);
@@ -340,45 +379,27 @@
 
   const MARKS = indexed([
     {
-      id: 'saffron', name: '藏红纹', description: '本牌计分且本手共有三张计分牌时，底分 +12。',
-      art: 'garden', symbol: '✳', lane: 'base', amount: ({ cards }) => cards.length === 3 ? 12 : 0,
+      id: 'saffron', name: '火花纹', description: '本牌每次计分，底分 +16。',
+      art: 'garden', symbol: '✳', badge: '+16', lane: 'base', amount: () => 16,
     },
     {
-      id: 'rain', name: '听雨纹', description: '本牌计分且计分牌中红黑各至少两张，底分 +10。',
-      art: 'quill', symbol: '❖', lane: 'base', amount: ({ redCount, blackCount }) => redCount >= 2 && blackCount >= 2 ? 10 : 0,
+      id: 'mint', name: '青芽纹', description: '本牌每次计分，倍率 +2。',
+      art: 'garden', symbol: '✣', badge: '+2', lane: 'factor', amount: () => 2,
     },
     {
-      id: 'mint', name: '青芽纹', description: '换牌型时，若本牌在计分牌中的点数最低（可并列），底分 +14。',
-      art: 'garden', symbol: '✣', lane: 'base',
-      amount: ({ card, cards, changed }) => changed && cards.every(other => other.rank >= card.rank) ? 14 : 0,
-    },
-    {
-      id: 'fare', name: '返程纹', description: '本站第一手中本牌计分，额外获得一枚金币。',
-      art: 'king', symbol: '◈', lane: 'coins', amount: ({ firstHand }) => firstHand ? 1 : 0,
+      id: 'fare', name: '车票纹', description: '本牌每次计分，金币 +1。',
+      art: 'king', symbol: '◈', badge: '+1', lane: 'coins', amount: () => 1,
     },
   ]);
 
   const FINISHES = indexed([
     {
-      id: 'glazed', name: '青釉面', description: '本牌和另一张同为红色或同为黑色的牌一起计分时，底分 +8。',
-      art: 'queen', symbol: '◉', lane: 'base',
-      amount: ({ card, redCount, blackCount }) => (redSuit(card) ? redCount : blackCount) >= 2 ? 8 : 0,
+      id: 'relay-coat', name: '火漆面', description: '本牌计分时，复打一次。',
+      art: 'quill', symbol: '↻', badge: '↻', lane: 'repeat', amount: () => 1,
     },
     {
-      id: 'gilt', name: '洒金边', description: '本牌计分且本手共有五张计分牌时，倍率 +1。',
-      art: 'king', symbol: '✷', lane: 'factor', amount: ({ cards }) => cards.length === 5 ? 1 : 0,
-    },
-    {
-      id: 'brushed', name: '铜刷面', description: '换一种牌型且本牌计分时，结算得分 +50。',
-      art: 'lantern', symbol: '≋', lane: 'final', amount: ({ changed }) => changed ? 50 : 0,
-    },
-    {
-      id: 'relay-coat', name: '火漆复打面', description: '恰好有三张计分牌，且本牌排在计分牌的第一张时，本牌再计分 1 次。',
-      art: 'quill', symbol: '↻', lane: 'repeat', amount: ({ card, cards }) => cards.length === 3 && cards[0].id === card.id ? 1 : 0,
-    },
-    {
-      id: 'brake-shoe', name: '铜闸留纹', description: '本牌留在手中，且手中还留有点数更高的另一张牌时，倍率 +1。',
-      art: 'keeper', symbol: '▥', lane: 'heldFactor', amount: ({ card, cards }) => cards.some(other => other.rank > card.rank) ? 1 : 0,
+      id: 'brake-shoe', name: '铜亮面', description: '本手有铜亮面计分，倍率 ×2。每手一次。',
+      art: 'keeper', symbol: '▥', badge: '×2', lane: 'times', amount: () => 2,
     },
   ]);
 
@@ -386,25 +407,38 @@
     return { id, name, description, art, price, effect: Object.freeze({ type, value }), target };
   }
 
+  function enchantmentTicket(id, name, art, price, type, value) {
+    const effect = (type === 'mark' ? MARKS : FINISHES)[value];
+    return fortune(id, name, `给一张未附魔牌加上${effect.name}。${effect.description}`, art, price, type, value, 'card');
+  }
+
+  function suitTicket(suit, label, symbol) {
+    return fortune(`fortune-suit-${suit}`, `${label}转线票`, `把一张牌改成${label} ${symbol}。`,
+      'final-workshop-switchtrack', 5, 'suit-set', suit, 'card');
+  }
+
   const FORTUNES = indexed([
-    fortune('fortune-switchtrack', '扳轨钥', '切换一张牌的花色。♠ → ♥ → ♣ → ♦ → ♠。', 'keeper', 4, 'suit-next', null, 'card'),
+    { ...fortune('fortune-switchtrack', '扳轨钥', '切换一张牌的花色。♠ → ♥ → ♣ → ♦ → ♠。', 'keeper', 4, 'suit-next', null, 'card'), legacy: true },
+    suitTicket('spades', '黑桃', '♠'),
+    suitTicket('hearts', '红桃', '♥'),
+    suitTicket('clubs', '梅花', '♣'),
+    suitTicket('diamonds', '方块', '♦'),
     fortune('fortune-upgrade', '上行刻度', '让一张牌的点数升一级，最高到 A。', 'lantern', 4, 'rank-up', null, 'card'),
     fortune('fortune-downgrade', '回程刻针', '让一张牌的点数降一级，最低到 2。', 'jack', 4, 'rank-down', null, 'card'),
-    fortune('fortune-carbon-copy', '复写票根', '先拖到样板牌，再拖到另一张牌。第二张牌获得样板牌的点数。', 'quill', 6, 'copy-rank', null, 'card'),
+    fortune('fortune-carbon-copy', '复写票根', '选两张点数不同的牌。样板牌的点数复制到目标牌。', 'quill', 6, 'copy-rank', null, 'card'),
     fortune('fortune-scrap', '废票钳', '永久移除一张牌。牌组至少保留 16 张。', 'garden', 5, 'remove', null, 'card'),
-    fortune('fortune-saffron', '绛花签', '给选定的一张牌压上藏红纹。本牌计分且本手共有三张计分牌时，底分 +12。', 'garden', 5, 'mark', 'saffron', 'card'),
-    fortune('fortune-rain', '檐雨签', '给选定的一张牌压上听雨纹。本牌计分且计分牌中红黑各至少两张，底分 +10。', 'quill', 5, 'mark', 'rain', 'card'),
-    fortune('fortune-mint', '纸芽签', '给选定的一张牌压上青芽纹。换牌型时，若本牌在计分牌中的点数最低（可并列），底分 +14。', 'garden', 5, 'mark', 'mint', 'card'),
-    fortune('fortune-fare', '归途签', '给选定的一张牌压上返程纹。本站第一手中本牌计分，额外获得一枚金币。', 'king', 4, 'mark', 'fare', 'card'),
-    fortune('fortune-glaze', '松釉磨片', '给选定的一张牌刷上青釉面。本牌和另一张同为红色或同为黑色的牌一起计分时，底分 +8。', 'queen', 5, 'finish', 'glazed', 'card'),
-    fortune('fortune-gilt', '金屑磨片', '给选定的一张牌添上洒金边。本牌计分且本手共有五张计分牌时，倍率 +1。', 'king', 7, 'finish', 'gilt', 'card'),
-    fortune('fortune-brush', '铜鬃刷', '把选定的一张牌刷成铜刷面。换一种牌型且本牌计分时，结算得分 +50。', 'lantern', 6, 'finish', 'brushed', 'card'),
+    enchantmentTicket('fortune-saffron', '火花刻票', 'garden', 5, 'mark', 'saffron'),
+    enchantmentTicket('fortune-mint', '纸芽签', 'garden', 5, 'mark', 'mint'),
+    enchantmentTicket('fortune-fare', '归途签', 'king', 5, 'mark', 'fare'),
     fortune('fortune-change', '纸封零钱袋', '立即领回六枚金币。', 'quill', 3, 'coins', 6),
     fortune('fortune-ember', '窑火铜片', '为选中的一张牌加上灯印。本牌每次计分时，底分 +11。', 'lantern', 4, 'seal', true, 'card'),
-    fortune('fortune-seat', '货箱夹签', '下一站多一次换牌机会，受本局换牌上限限制。', 'keeper', 3, 'swap', 1),
-    fortune('fortune-note', '车窗抄谱', '立即获得一次本站换牌机会，遵守本局换牌上限。', 'moon', 6, 'redraw', 1),
-    fortune('fortune-relay-coat', '复打漆盒', '为选中的牌加上火漆复打面。恰好有三张计分牌，且本牌排在计分牌的第一张时，本牌再计分 1 次。', 'final-workshop-brush', 6, 'finish', 'relay-coat', 'card'),
-    fortune('fortune-brake-shoe', '铜闸磨片', '为选中的牌加上铜闸留纹。本牌留在手中，且手中还留有点数更高的另一张牌时，倍率 +1。', 'final-workshop-glaze', 5, 'finish', 'brake-shoe', 'card'),
+    fortune('fortune-seat', '下站换牌票', '下一站多一次换牌机会，受本局换牌上限限制。', 'keeper', 3, 'swap', 1),
+    fortune('fortune-note', '本站换牌票', '立即获得一次本站换牌机会，遵守本局换牌上限。', 'moon', 6, 'redraw', 1),
+    enchantmentTicket('fortune-relay-coat', '复打漆盒', 'final-workshop-brush', 7, 'finish', 'relay-coat'),
+    enchantmentTicket('fortune-brake-shoe', '镜铜磨片', 'final-workshop-glaze', 8, 'finish', 'brake-shoe'),
+    { ...fortune('fortune-switch-seal', '移刻工单', '把样板牌的附魔移到一张未附魔的目标牌。', 'final-workshop-switchtrack', 8, 'move-enchantment', null, 'card'), rare: true },
+    { ...fortune('fortune-twin-seal', '双灯工单', '选两张同点数的未附魔牌，分别盖上灯印。', 'final-workshop-ember', 9, 'twin-seal', null, 'card'), rare: true },
+    { ...fortune('fortune-fuse-rank', '合轨工单', '选两张点数不同的牌。未附魔的目标牌复制样板牌点数，并获得灯印。', 'final-workshop-carbon-copy', 10, 'fuse-rank', null, 'card'), rare: true },
   ]);
 
   function planet(id, name, art, price, handId, handName, base, factor) {
@@ -424,23 +458,26 @@
     planet('planet-mirror', '对镜星', 'garden', 4, 'twoPair', '两对', 21, 1),
     planet('planet-twins', '伴轨双星', 'moon', 3, 'pair', '对子', 12, 1),
     planet('planet-ember', '余烬孤星', 'lantern', 3, 'high', '高牌', 10, 1),
+    planet('planet-five', '五岔星', 'final-planet-orbit', 5, 'five', '五条', 35, 3),
+    planet('planet-flush-house', '同轨星巢', 'final-planet-nest', 5, 'flushHouse', '同花葫芦', 40, 4),
+    planet('planet-flush-five', '极昼星冠', 'final-planet-crown', 5, 'flushFive', '同花五条', 48, 4),
   ]);
 
   const PACKS = indexed([
     {
-      id: 'pack-cards', name: '夜行牌包', description: '翻出三张扑克牌，选一张加入本局牌组。',
+      id: 'pack-cards', name: '夜行牌包', description: '三张扑克牌选一张加入牌组，或加付 2 金币替换一张未附魔牌。',
       art: 'final-pack-crossing', price: 5, pool: 'playing',
     },
     {
-      id: 'pack-fog', name: '雾签匣', description: '翻出三张机务票，选一张收入行囊。装满时可替换一张。',
+      id: 'pack-fog', name: '雾签匣', description: '三张机务票选一张，当场使用。',
       art: 'quill', price: 5, pool: 'fortune',
     },
     {
-      id: 'pack-orbit', name: '星轨匣', description: '翻出三张星历牌，选一张收入行囊。优先出现近期常打的牌型。',
+      id: 'pack-orbit', name: '星轨匣', description: '三张星历选一张，立即升级牌型。优先出现近期常打的牌型。',
       art: 'final-pack-orbit', price: 6, pool: 'planet',
     },
     {
-      id: 'pack-crossing', name: '交会匣', description: '从机务票和星历的混合牌池翻出三张，选一张收入行囊。',
+      id: 'pack-crossing', name: '交会匣', description: '三张机务票或星历选一张，当场使用。',
       art: 'queen', price: 6, pool: 'mixed',
     },
     {
@@ -459,15 +496,28 @@
       art: 'king', price: 8, effect: 'interest',
     },
     {
-      id: 'pass-scale', name: '夜磅通行证', description: '本局之后每次刷新商店少付一枚金币，最低仍需一枚。',
+      id: 'pass-scale', name: '改签通行证', description: '本局之后每次刷新商店少付一枚金币，最低仍需一枚。',
       art: 'lantern', price: 8, effect: 'reroll',
+    },
+    {
+      id: 'pass-coach', name: '宽座通票', description: '从下一站起，手牌上限 +1。',
+      art: 'final-pass-signal', price: 12, effect: 'hand-size',
+    },
+    {
+      id: 'pass-satchel', name: '寄存凭证', description: '本局卡袋容量 +1，可多存一张机务票或星历牌。',
+      art: 'final-pass-vault', price: 9, effect: 'pouch-size',
+    },
+    {
+      id: 'pass-stall', name: '加架牌照', description: '下次刷新及往后的夜市，多一个伙伴货位。',
+      art: 'final-pass-scale', price: 10, effect: 'market-size',
     },
   ]);
 
   const expansion = Object.freeze({
     BLINDS: Object.freeze(BLINDS.map(group => Object.freeze(group.map(Object.freeze)))),
     ENDLESS_BLINDS: Object.freeze(ENDLESS_BLINDS.map(group => Object.freeze(group.map(Object.freeze)))),
-    TERMINAL_TACTICS, DECKS, CHALLENGES, MARKS, FINISHES, FORTUNES, PLANETS, PACKS, PASSES,
+    TERMINAL_TACTICS, TERMINAL_RULES_V2, TERMINAL_CONSTRAINTS, DECKS, CHALLENGES,
+    MARKS, FINISHES, FORTUNES, PLANETS, PACKS, PASSES,
   });
   root.BurrowExpansion = expansion;
   if (typeof module !== 'undefined' && module.exports) module.exports = expansion;

@@ -9,14 +9,42 @@
     'If you hold this card and another card of higher rank, gain +1 multiplier.',
     'この札とより高いランクの札を手札に残すと、倍率 +1。',
     '이 카드와 더 높은 숫자의 카드를 손에 남기면 배수 +1.'];
+  const playedEcho = ['本牌参与三条或四条计分时，再计分 1 次。',
+    'When this card scores in Three or Four of a Kind, score it one more time.',
+    'この札がスリーカードまたはフォーカードで得点すると、もう1回得点する。',
+    '이 카드가 트리플이나 포 카드에서 득점하면 한 번 더 득점합니다.'];
+  const playedBrake = ['本牌计分时，倍率 +1。', 'When this card scores, gain +1 multiplier.',
+    'この札が得点すると倍率 +1。', '이 카드가 득점하면 배수 +1.'];
 
   (globalThis.BurrowMessageTables ??= []).push([
     ['火漆复打面', 'Wax Echo Coat', '封蝋の返し仕上げ', '밀랍 되울림 코팅'],
     ['铜闸留纹', 'Brakeplate Etch', '銅制輪の刻紋', '구리 제동판 각인'],
+    ['铜闸压纹', 'Brakeplate Etch', '銅制輪の刻紋', '구리 제동판 각인'],
     ['复打漆盒', 'Echo Lacquer Tin', '返し漆の缶', '되울림 옻통'],
     ['铜闸磨片', 'Brakeplate File', '制輪の研磨片', '제동판 줄'],
+    ['加急工单', 'Rush Order', '特急作業票', '긴급 작업표'],
+    ['移刻工单', 'Transfer Order', '刻印移しの作業票', '각인 이전 작업표'],
+    ['双灯工单', 'Twin Seal Order', '双灯の作業票', '쌍등 작업표'],
+    ['合轨工单', 'Track Merge Order', '合流の作業票', '합류 작업표'],
+    ['先选一张附魔牌，再选未附魔牌。把附魔移到第二张牌。',
+      'Choose an enchanted card, then a plain card. Move the enchantment to the second card.',
+      '強化済みの札を選び、次に未強化の札を選ぶ。強化を2枚目に移す。',
+      '강화 카드 한 장과 미강화 카드 한 장을 차례로 고릅니다. 강화 효과를 두 번째 카드로 옮깁니다.'],
+    ['选两张同点数的未附魔牌，分别盖上灯印。',
+      'Choose two plain cards of the same rank. Give each a Lantern Seal.',
+      '同じランクの未強化の札を2枚選び、それぞれに灯印を付ける。',
+      '숫자가 같은 미강화 카드 두 장을 골라 각각 등불 인장을 찍습니다.'],
+    ['先选样板，再选点数不同的未附魔牌。第二张复制点数并盖灯印。',
+      'Choose a template, then a plain card of a different rank. The second card copies the rank and gains a Lantern Seal.',
+      '見本を選び、次にランクが異なる未強化の札を選ぶ。2枚目にランクを写して灯印を付ける。',
+      '본보기 카드와 숫자가 다른 미강화 카드를 차례로 고릅니다. 두 번째 카드에 숫자를 복사하고 등불 인장을 찍습니다.'],
+    ['{0}移除了{1}。', '{0} loses {1}.', '{0}から{1}を外した。', '{0}에서 {1}을 제거했습니다.'],
     ['岔道牌组', 'Switchyard Deck', '分岐場デッキ', '분기장 덱'],
     ['带三枚金币和行车记事员出发。两张牌带火漆复打面，两张牌带铜闸留纹。',
+      'Start with three gold and the Journey Recorder. Two cards have Wax Echo Coat and two have Brakeplate Etch.',
+      '金貨3枚と運行記録員で出発。返し仕上げの札が2枚、制輪の刻紋の札が2枚。',
+      '금화 3개와 운행 기록원으로 출발합니다. 두 장에는 밀랍 되울림 코팅, 두 장에는 구리 제동판 각인이 있습니다.'],
+    ['带三枚金币和行车记事员出发。两张牌带火漆复打面，两张牌带铜闸压纹。',
       'Start with three gold and the Journey Recorder. Two cards have Wax Echo Coat and two have Brakeplate Etch.',
       '金貨3枚と運行記録員で出発。返し仕上げの札が2枚、制輪の刻紋の札が2枚。',
       '금화 3개와 운행 기록원으로 출발합니다. 두 장에는 밀랍 되울림 코팅, 두 장에는 구리 제동판 각인이 있습니다.'],
@@ -40,6 +68,10 @@
     ['{0}已加入阵容。', '{0} joined the crew.', '{0}が仲間に加わった。', '{0}이(가) 팀에 합류했습니다.'],
     echo,
     brake,
+    playedEcho,
+    playedBrake,
+    playedEcho.map((text, locale) => ['为选中的牌加上火漆复打面。', 'Apply Wax Echo Coat to one chosen card. ', '選んだ札に返し仕上げを付ける。', '선택한 카드에 밀랍 되울림 코팅을 적용합니다. '][locale] + text),
+    playedBrake.map((text, locale) => ['为选中的牌加上铜闸压纹。', 'Apply Brakeplate Etch to one chosen card. ', '選んだ札に制輪の刻紋を付ける。', '선택한 카드에 구리 제동판 각인을 적용합니다. '][locale] + text),
     ...[
       ['为选中的牌加上火漆复打面。', 'Apply Wax Echo Coat to one chosen card. ', '選んだ札に返し仕上げを付ける。', '선택한 카드에 밀랍 되울림 코팅을 적용합니다. '],
       ['为选中的牌加上铜闸留纹。', 'Apply Brakeplate Etch to one chosen card. ', '選んだ札に制輪の刻紋を付ける。', '선택한 카드에 구리 제동판 각인을 적용합니다. '],
@@ -56,9 +88,74 @@
 
   Object.assign(globalThis.BurrowTraditional.chars, { 闸: '閘', 纹: '紋', 试: '試', 轨: '軌', 阵: '陣' });
   Object.assign(globalThis.BurrowTraditional.phrases, {
+    '加急工单': '加急工單',
+    '移刻工单': '移刻工單',
+    '双灯工单': '雙燈工單',
+    '合轨工单': '合軌工單',
+    '先选一张附魔牌，再选未附魔牌。把附魔移到第二张牌。': '先選一張附魔牌，再選未附魔牌。把附魔移到第二張牌。',
+    '选两张同点数的未附魔牌，分别盖上灯印。': '選兩張同點數的未附魔牌，分別蓋上燈印。',
+    '先选样板，再选点数不同的未附魔牌。第二张复制点数并盖灯印。': '先選樣板，再選點數不同的未附魔牌。第二張複製點數並蓋燈印。',
+    '铜闸压纹': '銅閘壓紋',
+    [playedEcho[0]]: '本牌參與三條或四條計分時，再計分 1 次。',
+    [playedBrake[0]]: '本牌計分時，倍率 +1。',
+    '为选中的牌加上铜闸压纹。': '為選中的牌加上銅閘壓紋。',
+    '这张牌再次计分，逐牌效果也会再次结算。': '這張牌再次計分，逐牌效果也會再次結算。',
+    '每张牌只带一种附魔。牌纹、工艺和灯印任选其一。': '每張牌只帶一種附魔。牌紋、工藝和燈印任選其一。',
     '换牌时，从牌堆顶三张里优先找能增加铜闸留纹生效张数的牌。保留牌已有至少两张铜闸留纹能生效时，不再找牌。全队每站最多成功找牌一次。':
       '換牌時，從牌堆頂三張裡優先找能增加銅閘留紋生效張數的牌。保留牌已有至少兩張銅閘留紋能生效時，不再找牌。全隊每站最多成功找牌一次。',
     '换牌时，从牌堆顶三张里优先把保留的对子补成三条，且这三张牌中至少一张带火漆复打面。全队每站最多成功找牌一次。':
       '換牌時，從牌堆頂三張裡優先把保留的對子補成三條，且這三張牌中至少一張帶火漆復打面。全隊每站最多成功找牌一次。',
   });
+  const simpleEnchantments = [
+    [
+      ['火花纹', '火花紋', 'Spark Mark', '火花模様', '불꽃 문양'],
+      ['本牌每次计分，底分 +16。', '本牌每次計分，底分 +16。', 'Each time this card scores, +16 base points.', 'この札が得点するたび基礎点 +16。', '이 카드가 득점할 때마다 기본 점수 +16.'],
+    ],
+    [
+      ['青芽纹', '青芽紋', 'Sprout Mark', '若芽模様', '새싹 문양'],
+      ['本牌每次计分，倍率 +2。', '本牌每次計分，倍率 +2。', 'Each time this card scores, +2 multiplier.', 'この札が得点するたび倍率 +2。', '이 카드가 득점할 때마다 배수 +2.'],
+    ],
+    [
+      ['车票纹', '車票紋', 'Fare Mark', '乗車券模様', '승차권 문양'],
+      ['本牌每次计分，金币 +1。', '本牌每次計分，金幣 +1。', 'Each time this card scores, +1 gold.', 'この札が得点するたび金貨 +1。', '이 카드가 득점할 때마다 금화 +1.'],
+    ],
+    [
+      ['火漆面', '火漆面', 'Wax Coat', '封蝋仕上げ', '밀랍 마감'],
+      ['本牌计分时，复打一次。', '本牌計分時，複打一次。', 'Replay this card once when it scores.', 'この札が得点するとき、1回追い計算。', '이 카드가 득점하면 한 번 다시 계산합니다.'],
+    ],
+    [
+      ['铜亮面', '銅亮面', 'Copper Finish', '銅光沢仕上げ', '구리 광택 마감'],
+      ['本手有铜亮面计分，倍率 ×2。每手一次。', '本手有銅亮面計分，倍率 ×2。每手一次。', 'When a Copper Finish card scores, ×2 multiplier once per hand.', '銅光沢仕上げの札が得点すると倍率 ×2。1手に1回。', '구리 광택 마감 카드가 득점하면 배수 ×2. 한 패당 한 번입니다.'],
+    ],
+  ];
+  const simpleRows = simpleEnchantments.flatMap(([names, rules]) => [names, rules, [
+    `给一张未附魔牌加上${names[0]}。${rules[0]}`,
+    `給一張未附魔牌加上${names[1]}。${rules[1]}`,
+    `Give a plain card ${names[2]}. ${rules[2]}`,
+    `未強化の札1枚に${names[3]}を付ける。${rules[3]}`,
+    `미강화 카드 한 장에 ${names[4]}을 적용합니다. ${rules[4]}`,
+  ]]);
+  simpleRows.push(
+    ['牌纹倍率', '牌紋倍率', 'Mark multiplier', '模様の倍率', '문양 배수'],
+    ['点数分布', '點數分布', 'Card counts by rank', 'ランク別枚数', '숫자별 카드 수'],
+    ['牌组 {0} 张 · 待抽 {1} 张', '牌組 {0} 張 · 待抽 {1} 張', 'Deck {0} cards · {1} to draw', 'デッキ{0}枚・残り{1}枚', '덱 {0}장 · 남은 카드 {1}장'],
+    ['{0}：{1} → {2} 张', '{0}：{1} → {2} 張', '{0}: {1} → {2} cards', '{0}：{1} → {2}枚', '{0}: {1} → {2}장'],
+    ['{0}：{1} 张', '{0}：{1} 張', '{0}: {1} cards', '{0}：{1}枚', '{0}: {1}장'],
+    ['{0} 张', '{0} 張', '{0} cards', '{0}枚', '{0}장'],
+    ['拖到要改成{0}的牌上', '拖到要改成{0}的牌上', 'Drag onto a card to change it to {0}', '{0}に変える札にドラッグ', '{0}(으)로 바꿀 카드 위로 드래그'],
+    ['先选 {0} 张手牌', '先選 {0} 張手牌', 'Select {0} cards first', '手札を先に{0}枚選択', '먼저 손패 {0}장 선택'],
+    ['所选手牌不符合条件', '所選手牌不符合條件', 'Invalid card selection', '選んだ手札は使用条件を満たしません', '선택한 손패는 사용 조건에 맞지 않습니다'],
+    ['对所选手牌使用', '對所選手牌使用', 'Use on selected cards', '選んだ手札に使う', '선택한 손패에 사용'],
+    ['按手牌从左到右处理', '按手牌從左到右處理', 'Resolve from left to right', '手札の左から右へ適用', '손패를 왼쪽부터 처리'],
+    ['这组牌没有可用目标', '這組牌沒有可用目標', 'No eligible cards in this draw', '引いた札に対象がありません', '뽑은 카드에 사용 대상이 없습니다'],
+    ['随机 {0} 张 · {1}', '隨機 {0} 張 · {1}', '{0} random cards · {1}', 'ランダム{0}枚 · {1}', '무작위 {0}장 · {1}'],
+    ['待抽 {0} 张 · 暗色为已抽', '待抽 {0} 張 · 暗色為已抽', '{0} to draw · Shaded cards are already drawn', '残り{0}枚 · 暗い札は引き済み', '남은 카드 {0}장 · 어두운 카드는 이미 뽑았습니다'],
+    ['三枚金币和站台灯员。首站可换三次牌，四张牌自带火花纹。', '三枚金幣和站台燈員。首站可換三次牌，四張牌自帶火花紋。', 'Start with three gold, the Platform Lamplighter, and four Spark Mark cards. Redraw three times at the first stop.', '金貨3枚とホーム灯係、火花模様の札4枚で出発。最初の駅で3回引き直せます。', '금화 3개, 승강장 등불지기, 불꽃 문양 카드 네 장으로 출발합니다. 첫 역에서 세 번 교체할 수 있습니다.'],
+    ['带两枚金币和巡轨员出发，四张牌自带火花纹，首站可换一次牌。', '帶兩枚金幣和巡軌員出發，四張牌自帶火花紋，首站可換一次牌。', 'Start with two gold, the Track Ranger, and four Spark Mark cards. Redraw once at the first stop.', '金貨2枚と線路巡回員、火花模様の札4枚で出発。最初の駅では1回引き直せます。', '금화 2개, 선로 순찰원, 불꽃 문양 카드 네 장으로 출발합니다. 첫 역에서 한 번 교체할 수 있습니다.'],
+    ['八枚金币和六张带车票纹的牌。起初独行，可以在夜市招募伙伴。', '八枚金幣和六張帶車票紋的牌。起初獨行，可以在夜市招募夥伴。', 'Start alone with eight gold and six Fare Mark cards. Hire companions at the Night Market.', '金貨8枚と乗車券模様の札6枚で一人で出発。夜市で仲間を迎えられます。', '금화 8개와 승차권 문양 카드 여섯 장으로 홀로 출발합니다. 야시장에서 동료를 영입할 수 있습니다.'],
+    ['带三枚金币和行车记事员出发，三张牌自带青芽纹。', '帶三枚金幣和行車記事員出發，三張牌自帶青芽紋。', 'Start with three gold, the Journey Recorder, and three Sprout Mark cards.', '金貨3枚と運行記録員、若芽模様の札3枚で出発。', '금화 3개, 운행 기록원, 새싹 문양 카드 세 장으로 출발합니다.'],
+    ['带三枚金币和行车记事员出发。两张牌带火漆面，两张牌带铜亮面。', '帶三枚金幣和行車記事員出發。兩張牌帶火漆面，兩張牌帶銅亮面。', 'Start with three gold and the Journey Recorder. Two cards have Wax Coat and two have Copper Finish.', '金貨3枚と運行記録員で出発。封蝋仕上げの札と銅光沢仕上げの札が2枚ずつあります。', '금화 3개와 운행 기록원으로 출발합니다. 밀랍 마감과 구리 광택 마감 카드가 두 장씩 있습니다.'],
+  );
+  globalThis.BurrowMessageTables.push(simpleRows.map(([zh, , en, ja, ko]) => [zh, en, ja, ko]));
+  Object.assign(globalThis.BurrowTraditional.phrases, Object.fromEntries(simpleRows.map(([zh, hant]) => [zh, hant])));
 })();

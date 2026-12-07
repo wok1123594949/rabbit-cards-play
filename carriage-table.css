@@ -104,6 +104,11 @@
   line-height: 1.1;
 }
 
+.ledger .hand-readout .preview-restriction {
+  color: #ffc39c;
+  line-height: 1.25;
+}
+
 .ledger .hand-readout .preview-adjustment { display: inline-flex; gap: 4px; align-items: baseline; }
 .ledger .hand-readout .preview-adjustment strong { color: #ffe0a4; font-size: 14px; }
 .ledger .hand-readout .preview-source {
@@ -193,13 +198,19 @@
 }
 
 .effect-tip .repair-choices {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
   padding-block-start: 6px;
 }
 
-.repair-choices > button { min-block-size: 30px; padding: 4px 8px; }
+.repair-choices > button {
+  min-block-size: 30px;
+  padding: 4px 6px;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 .play-area .hand-controls .hand-order {
   grid-area: 1 / 3;
@@ -264,6 +275,8 @@
   box-shadow: inset 0 0 0 2px #a17c5522, 0 3px 0 #2c241b;
   color: #ddc7aa;
 }
+
+#hand[aria-busy="true"] .card:disabled { opacity: 1; }
 
 .play-area .hand-controls :is(#discard, #play):not(:disabled):hover {
   transform: translateY(-2px);

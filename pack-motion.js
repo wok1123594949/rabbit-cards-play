@@ -27,11 +27,11 @@
     if (kind === 'workshop') {
       decoration(document, 'pack-opening-clasp', wrapper);
       decoration(document, 'pack-opening-slip', stage);
-      const sparks = decoration(document, 'pack-opening-sparks', stage);
-      for (let index = 0; index < 5; index++) {
-        sparks.append(document.createElement('i'));
-      }
     }
+    const sparks = decoration(document, 'pack-opening-sparks', stage);
+    for (let index = 0; index < 5; index++) sparks.append(document.createElement('i'));
+    const ribbons = decoration(document, 'pack-opening-ribbons', stage);
+    for (let index = 0; index < 3; index++) ribbons.append(document.createElement('i'));
     return stage;
   }
 
@@ -42,8 +42,9 @@
     for (const timer of active.timers) clearTimeout(timer);
     active.media?.removeEventListener?.('change', active.preference);
     active.stage.remove();
-    for (const { card, button, back, disabled } of active.cards) {
+    for (const { card, button, back, hit, disabled } of active.cards) {
       back.remove();
+      hit.remove();
       card.style.removeProperty('--opening-delay');
       card.style.removeProperty('--opening-gather-x');
       card.style.removeProperty('--opening-gather-tilt');
@@ -74,9 +75,10 @@
       card.style.setProperty('--opening-gather-x', `${displacement * 112}%`);
       card.style.setProperty('--opening-gather-tilt', `${displacement * -9}deg`);
       const back = decoration(shelf.ownerDocument, 'pack-opening-back', card);
+      const hit = decoration(shelf.ownerDocument, 'pack-opening-hit', card);
       const disabled = button.disabled;
       button.disabled = true;
-      return { card, button, back, disabled };
+      return { card, button, back, hit, disabled };
     });
     const preference = event => { if (event.matches) finish(shelf, true); };
     const active = {

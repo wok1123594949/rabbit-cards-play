@@ -19,16 +19,14 @@
 
 #menu-toggle { --control-art: url("assets/ui-icon-menu.webp"); }
 #catalog { --control-art: url("assets/ui-icon-catalog.webp"); }
-#menu-settlement { --control-art: url("assets/ui-icon-flame.webp"); }
 #audio { --control-art: url("assets/ui-icon-audio.webp"); }
-#sort-hand { --control-art: url("assets/ui-icon-settings.webp"); }
 #discard,
 #market-reroll { --control-art: url("assets/ui-icon-redraw.webp"); }
 #play,
 #market-content .shop-actions .button-primary { --control-art: url("assets/ui-icon-play.webp"); }
 #help,
 #tip-suggest { --control-art: url("assets/ui-icon-inspect.webp"); }
-#sale-title { --control-art: url("assets/ui-icon-punch.webp"); }
+#sale-title { --control-art: var(--ui-coin-icon); }
 
 :is(#menu-toggle, #catalog, #menu-settlement, #audio, #sort-hand, #discard,
     #play, #help, #tip-suggest, #market-reroll, #sale-title),
@@ -52,6 +50,20 @@
 
 #menu-toggle { --control-icon-size: 16px; }
 #menu-toggle::after { margin-inline-start: 3px; }
+#menu-settlement::before {
+  box-sizing: border-box;
+  border: 1px solid #93592e;
+  border-radius: 2px;
+  background: repeating-linear-gradient(#593a29 0 1px, transparent 1px 32%) center / 64% 65% no-repeat, #f3cd8a;
+}
+#sort-hand::before {
+  content: '↕';
+  color: #ffd695;
+  font-size: calc(var(--control-icon-size, 17px) * .96);
+  font-weight: 900;
+  line-height: 1;
+}
+#help::before, #tip-suggest::before, #deck-count::before { clip-path: inset(0 0 15.5%); }
 .menu-panel {
   inline-size: max-content;
   max-inline-size: min(17.5rem, calc(100vw - 32px));

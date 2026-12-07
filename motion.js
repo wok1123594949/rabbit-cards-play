@@ -12,18 +12,19 @@
   const RESULT_DWELL = 740;
   const ORDINARY_PAUSES = [188, 152, 127, 112, 100, 90, 82, 75, 70, 65, 62];
   const beatKinds = new Set([
-    'base', 'study', 'card', 'cardReplay', 'companion', 'seal', 'stage', 'bell', 'multiply', 'stageTotal', 'markBase', 'markCoins',
-    'planetBase', 'planetFactor', 'finishBase', 'finishFactor', 'finishHeldFactor', 'finishFinal', 'scoreFloor',
+    'base', 'study', 'card', 'cardReplay', 'companion', 'seal', 'stage', 'bell', 'multiply', 'stageTotal', 'markBase', 'markFactor', 'markCoins',
+    'planetBase', 'planetFactor', 'finishTimes', 'scoreFloor',
     'companionFactor', 'companionFinal', 'companionCoins', 'companionGrowth', 'companionUtility',
     'setBase', 'setFactor', 'setTimes', 'setFinal', 'setCoins', 'skipBonus',
   ]);
-  const emphaticKinds = new Set(['bell', 'multiply', 'setTimes', 'stageTotal']);
+  const emphaticKinds = new Set(['bell', 'multiply', 'finishTimes', 'setTimes', 'stageTotal']);
   const dealing = new Map();
   const dealTimers = new Set();
   const discarding = new Map();
   const tapping = new Map();
   let settlement = null;
   let dealSequence = 0;
+  let redrawFlights = null;
 
   function cardsIn(container) {
     return Array.from(container?.children ?? container ?? []).filter(node => node.dataset?.card);
@@ -69,12 +70,13 @@
 
   function stopDealing() {
     dealSequence++;
+    redrawFlights = null;
     for (const timer of dealTimers) clearTimeout(timer);
     dealTimers.clear();
     stopAnimations(dealing);
   }
 
-  function onContact(animations, node, time, enqueue, arrive) {
+  function onFlightCue(animations, node, time, enqueue, arrive) {
     const flight = animations.get(node);
     function cue() {
       if (animations.get(node) !== flight || flight.playState === 'paused') return;
@@ -125,28 +127,40 @@
     if (path === 'slide') return animate(animations, node, [start, end], { duration, delay, fill: 'backwards', easing: slideEase });
 
     const fromDeck = path === 'draw';
-    const arc = Math.min(20, Math.max(5, Math.hypot(x, y) * (fromDeck ? 0.09 : 0.065)));
-    const overshootX = Math.max(-6, Math.min(6, -x * 0.037));
-    const overshootY = Math.max(-6, Math.min(6, -y * 0.044));
+    const travel = Math.hypot(x, y);
+    const arc = Math.min(fromDeck ? 42 : 34, 11 + to.height * 0.24, Math.max(8, travel * (fromDeck ? 0.15 : 0.12)));
+    const windup = Math.min(5, to.height * 0.09, travel * 0.08);
+    const overshoot = Math.max(-5, Math.min(5, -x * 0.032));
+    const contactDepth = Math.min(fromDeck ? 2 : 5, to.height * (fromDeck ? 0.025 : 0.05));
+    const takeoff = {
+      translate: point(fromDeck ? x * 0.79 : x + Math.sign(x) * windup, fromDeck ? y * 0.83 - arc * 0.6 : y + windup),
+      rotate: `${turn * (fromDeck ? 1.48 : -0.36)}deg`,
+      scale: fromDeck
+        ? `${scaleX + (1 - scaleX) * 0.33} ${scaleY + (1 - scaleY) * 0.33}`
+        : `${scaleX * 1.025} ${scaleY * 0.94}`,
+      opacity: 1, offset: fromDeck ? 0.24 : 0.15, easing: releaseEase,
+    };
     const flight = {
-      translate: point(x * 0.38, y * 0.38 - arc), rotate: `${turn * 1.24}deg`,
-      scale: `${0.98 + (scaleX - 1) * 0.38} ${1.02 + (scaleY - 1) * 0.38}`,
-      opacity: 1, offset: 0.52, easing: settleEase,
+      translate: point(x * 0.34, y * 0.36 - arc), rotate: `${turn * (fromDeck ? 0.88 : 1.55)}deg`,
+      scale: `${(fromDeck ? 1.02 : 0.95) + (scaleX - 1) * 0.24} ${1.07 + (scaleY - 1) * 0.24}`,
+      opacity: 1, offset: 0.55, easing: 'ease-in',
     };
     const contact = {
-      translate: point(overshootX, overshootY), rotate: `${-turn * 0.20}deg`, scale: fromDeck ? '1.036 0.976' : '1.055 0.958',
+      translate: point(overshoot, contactDepth), rotate: `${-turn * 0.24}deg`, scale: fromDeck ? '1.045 0.95' : '1.085 0.90',
       opacity: 1, offset: CARD_CONTACT, easing: settleEase,
     };
+    const rebound = {
+      translate: point(overshoot * -0.24, -contactDepth * 0.54), rotate: `${turn * 0.14}deg`,
+      scale: fromDeck ? '0.994 1.014' : '0.986 1.038', offset: 0.91, easing: 'ease-out',
+    };
     const frames = [
-      { ...start, rotate: fromDeck ? start.rotate : '0deg', opacity: fromDeck ? 0 : 1, easing: releaseEase },
-      flight, contact, { ...end, opacity: 1 },
+      { ...start, rotate: fromDeck ? start.rotate : '0deg', opacity: fromDeck ? 0 : 1, easing: settleEase },
+      takeoff, flight, contact, rebound, { ...end, opacity: 1 },
     ];
     if (fromDeck) {
       // A queued draw occupies its slot without accepting clicks before it leaves the deck.
       frames[0].visibility = 'hidden';
-      frames[1].visibility = 'visible';
-    } else {
-      frames.splice(3, 0, { translate: point(overshootX * -.22, -1.8), rotate: `${turn * .09}deg`, scale: '0.995 1.012', offset: .91, easing: 'ease-out' });
+      takeoff.visibility = 'visible';
     }
     return animate(animations, node, frames, { duration, delay, fill: 'backwards' });
   }
@@ -155,7 +169,7 @@
     return { ...box, left: box.left + x, top: box.top + y, width: box.width * scale, height: box.height * scale };
   }
 
-  function deal(oldBoxes, nodesInHand, deck, { incomingDelay = 0, land } = {}) {
+  function deal(oldBoxes, nodesInHand, deck, { incomingDelay = 0, flight, land, redraw = false } = {}) {
     stopDealing();
     stopAnimations(tapping);
     const moves = cardsIn(nodesInHand).map(node => ({ node, from: oldBoxes?.get(node.dataset.card), to: rect(node) }));
@@ -183,6 +197,7 @@
       if (shift + resize >= 0.8) flip(dealing, node, from, to, { duration: 210 });
     }
     let flights = 0;
+    const arrivalsFinished = [];
     for (const [index, { node, to }] of arrivals.entries()) {
       const source = deckBox || offsetBox(to, 22, -20, .82);
       const direction = source.left > to.left ? 1 : -1;
@@ -190,9 +205,20 @@
       const delay = startDelay + index * DRAW_SPACING;
       if (!flip(dealing, node, source, to, { duration, delay, turn: direction * (9 + index % 3), path: 'draw' })) continue;
       flights++;
-      if (land) onContact(dealing, node, delay + duration * CARD_CONTACT, scheduleDeal, () => land(index));
+      if (redraw) arrivalsFinished.push(dealing.get(node).finished);
+      if (flight) {
+        const { x, y } = displacement(source, to);
+        onFlightCue(dealing, node, delay + duration * .48, scheduleDeal, () => flight(node, { dx: -x, dy: -y }, 'draw'));
+      }
+      if (land) onFlightCue(dealing, node, delay + duration * CARD_CONTACT, scheduleDeal, () => land(index));
     }
     if (!flights) fallbackLanding();
+    if (!arrivalsFinished.length) return;
+    const batch = Promise.allSettled(arrivalsFinished);
+    redrawFlights = batch;
+    return batch.then(() => {
+      if (redrawFlights === batch) redrawFlights = null;
+    });
   }
 
   function scheduleDeal(time, run) {
@@ -267,23 +293,29 @@
     const offset = origin ? displacement(origin, target) : { x: 0, y: 0 };
     const initialScale = origin ? Math.max(0.65, Math.min(1.16, origin.width / target.width)) : 1;
     animate(tapping, card, [
-      { translate: point(offset.x, offset.y), scale: String(initialScale), rotate: '0deg', easing: settleEase },
-      { translate: point(0, selected ? -5 : 3), scale: selected ? '1.048 1.02' : '0.98 0.963', rotate: selected ? '-1.4deg' : '0.8deg', offset: 0.43, easing: 'ease-out' },
-      { translate: point(0, selected ? 1.5 : -1), scale: selected ? '0.993 0.99' : '1.01', rotate: '0deg', offset: 0.76, easing: 'ease-out' },
+      { translate: point(offset.x, offset.y), scale: String(initialScale), rotate: '0deg', easing: 'ease-out' },
+      { translate: point(offset.x * 0.65, offset.y * 0.6 + 2), scale: `${initialScale * 1.025} ${initialScale * 0.955}`,
+        rotate: '0.7deg', offset: 0.17, easing: settleEase },
+      { translate: point(0, selected ? -6 : 3), scale: selected ? '1.052 1.035' : '1.037 0.95',
+        rotate: selected ? '-1.8deg' : '1deg', offset: 0.48, easing: 'ease-out' },
+      { translate: point(0, selected ? 1.5 : -1.5), scale: selected ? '0.988 0.991' : '0.987 1.017',
+        rotate: selected ? '0.4deg' : '-0.35deg', offset: 0.79, easing: 'ease-out' },
       { translate: '0px 0px', scale: '1', rotate: '0deg' },
     ], { duration: selected ? 216 : 184 });
   }
 
-  function pulse(animations, node, emphasis, card = false) {
+  function pulse(animations, node, emphasis, card, duration) {
     animate(animations, node, [
-      { translate: '0px 0px', scale: '1', filter: 'brightness(1)', easing: settleEase },
+      { translate: '0px 0px', scale: '1', filter: 'brightness(1)', easing: 'ease-out' },
+      { translate: point(0, card ? 1 : 0), scale: '1.026 0.97', filter: 'brightness(1.03)', offset: 0.13, easing: settleEase },
       {
-        translate: point(0, card ? -5 : -2),
-        scale: emphasis ? '1.069 1.042' : '1.036 1.018', filter: emphasis ? 'brightness(1.20)' : 'brightness(1.11)',
-        offset: 0.35, easing: 'ease-out',
+        translate: point(0, card ? -6 : emphasis ? -4 : -2),
+        scale: emphasis ? '1.087 1.055' : '1.046 1.032', filter: emphasis ? 'brightness(1.2)' : 'brightness(1.11)',
+        offset: 0.36, easing: 'ease-out',
       },
+      { translate: point(0, 1), scale: '0.994 0.983', filter: 'brightness(1.03)', offset: 0.75, easing: settleEase },
       { translate: '0px 0px', scale: '1', filter: 'brightness(1)' },
-    ], { duration: emphasis ? 202 : 160 });
+    ], { duration: Math.min(emphasis ? 202 : 160, duration) });
   }
 
   function cancelSettlement() {
@@ -303,9 +335,14 @@
   }
 
   function resetViewportEffects() {
+    if (redrawFlights) return;
     stopDealing();
     stopAnimations(tapping);
     clearDiscard();
+  }
+
+  function clearViewportDiscard() {
+    if (!redrawFlights) clearDiscard();
   }
 
   function schedule(active, time, run) {
@@ -340,33 +377,31 @@
     return gaps.map(gap => gap.fixed + gap.flexible * pace);
   }
 
-  function settle({ from, played, trace, targets, land, impact, step, done, dwell = RESULT_DWELL }) {
+  function settle({ from, played, trace, targets, flight, land, impact, step, done, dwell = RESULT_DWELL }) {
     cancelSettlement();
     clearDiscard();
     const active = { animations: new Map(), timers: new Set() };
     settlement = active;
     const cards = cardsIn(played);
     const scoringCards = cards.filter(node => node.dataset.nonScoring === undefined);
+    const scoredById = new Map(scoringCards.map(node => [node.dataset.card, node]));
     const beats = (trace ?? []).filter(entry => entry.status === 'applied' && beatKinds.has(entry.kind) &&
       !(entry.kind === 'companionUtility' && entry.unit === '枚'));
     let cardIndex = 0;
 
-    function beat(entry, index, visual) {
+    function beat(entry, index, visual, duration = Infinity) {
       if (settlement !== active) return;
-      let card = null;
-      if (entry.kind === 'card') {
-        card = entry.cardId ? scoringCards.find(node => node.dataset.card === entry.cardId) : scoringCards[cardIndex];
-        cardIndex++;
-      }
+      const card = entry.cardId ? scoredById.get(entry.cardId) : entry.kind === 'card' ? scoringCards[cardIndex] : null;
+      if (entry.kind === 'card') cardIndex++;
       let anchor = null;
       if (visual) {
         const target = targets?.(entry) || null;
         if (settlement !== active) return;
         const actors = Array.isArray(target) ? target.filter(Boolean) : target ? [target] : [];
         anchor = card || actors[0] || null;
-        const emphasis = emphaticKinds.has(entry.kind) || entry.operation === 'multiply';
+        const emphasis = emphaticKinds.has(entry.kind) || entry.kind === 'cardReplay' || entry.operation === 'multiply';
         for (const node of new Set([card, ...actors])) {
-          if (node) pulse(active.animations, node, emphasis, node === card);
+          if (node) pulse(active.animations, node, emphasis, node === card, duration);
         }
       }
       step?.(entry, index, anchor);
@@ -410,8 +445,15 @@
       if (!started) continue;
       playedFlights++;
       lastLanding = Math.max(lastLanding, delay + duration);
+      const enqueue = (time, run) => schedule(active, time, run);
+      if (flight) {
+        const direction = { dx: -x, dy: -y };
+        for (const fraction of [.42, .61]) {
+          onFlightCue(active.animations, node, delay + duration * fraction, enqueue, () => flight(node, direction));
+        }
+      }
       if (land || impact) {
-        onContact(active.animations, node, delay + duration * CARD_CONTACT, (time, run) => schedule(active, time, run), () => {
+        onFlightCue(active.animations, node, delay + duration * CARD_CONTACT, enqueue, () => {
           land?.(index);
           if (settlement === active) impact?.(node, index);
         });
@@ -426,7 +468,7 @@
     const settleStart = lastLanding + 34;
 
     function advance(index) {
-      beat(beats[index], index, true);
+      beat(beats[index], index, true, pauses[index] ? pauses[index] * 1.25 : Infinity);
       if (settlement !== active) return;
       if (index < pauses.length) schedule(active, pauses[index], () => advance(index + 1));
       else schedule(active, resultDwell, finish);
@@ -443,8 +485,8 @@
   // Played cards follow their table slots when the browser viewport shifts.
   // The app cancels the settlement explicitly when leaving the table.
   globalThis.addEventListener?.('resize', resetViewportEffects, { passive: true });
-  globalThis.addEventListener?.('scroll', clearDiscard, { passive: true });
+  globalThis.addEventListener?.('scroll', clearViewportDiscard, { passive: true });
   globalThis.visualViewport?.addEventListener('resize', resetViewportEffects, { passive: true });
-  globalThis.visualViewport?.addEventListener('scroll', clearDiscard, { passive: true });
+  globalThis.visualViewport?.addEventListener('scroll', clearViewportDiscard, { passive: true });
   globalThis.BurrowMotion = Object.freeze({ capture, deal, discard, tap, settle, cancel });
 })();

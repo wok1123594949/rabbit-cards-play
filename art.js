@@ -62,6 +62,7 @@
     'scene-ink',
     'scene-market',
     'scene-paper',
+    'scene-rainboss',
     'scene-tent',
     'scene-willow',
     'table-felt',
@@ -82,17 +83,24 @@
     diamonds: ['rabbit-tails', 'rabbit-tickets', 'lantern'],
   };
 
+  function finishedArt(name) {
+    if (finalArt.has(`${name}-v2`)) return `${name}-v2`;
+    return finalArt.has(name) ? name : null;
+  }
+
   function forEntry(category, entry) {
     if (category === 'fortune') {
-      const workshop = `final-workshop-${entry.id.slice('fortune-'.length)}`;
-      if (finalArt.has(workshop)) return workshop;
+      const workshop = finishedArt(`final-workshop-${entry.id.slice('fortune-'.length)}`);
+      if (workshop) return workshop;
     }
     let preferred;
     if (directCategories.has(category)) preferred = `final-${entry.id}`;
     else if (namedCategories.has(category)) preferred = `final-${category}-${entry.id}`;
     else if (category === 'seal') preferred = 'final-item-seal';
-    if (finalArt.has(preferred)) return preferred;
+    const illustration = preferred && finishedArt(preferred);
+    if (illustration) return illustration;
     if (directCategories.has(category) && available.has(entry.id)) return entry.id;
+    if (category === 'companion' && finalArt.has(`final-companion-${entry.art}`)) return `final-companion-${entry.art}`;
     const keys = {
       companion: entry.family && `rabbit-${entry.family}`,
       seal: 'item-seal',

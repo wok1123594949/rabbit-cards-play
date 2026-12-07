@@ -3,21 +3,21 @@
 
   const families = [
     ['high', '高牌', 'High Card', 'ハイカード', '하이 카드', 'lantern', ['high'],
-      ['少出几张，留牌给下一手。', 'Play fewer cards and save the rest for the next hand.', '少ない枚数で出して、残りを次の手に温存。', '적은 수의 카드를 내고 나머지는 다음 패에 남겨 둡니다.']],
+      ['让高牌本身的点数和附魔发挥作用。', 'Build around the rank and enchantment of the card that scores.', '得点するハイカードのランクと強化を活かします。', '득점하는 하이 카드의 숫자와 강화 효과를 활용합니다.']],
     ['pair', '对子', 'Pair', 'ワンペア', '원페어', 'quill', ['pair'],
       ['靠常见的对子稳定得分。', 'Build steady scores around pairs.', '作りやすいペアで手堅く得点。', '자주 만들 수 있는 원페어로 꾸준히 득점합니다.']],
     ['twoPair', '两对', 'Two Pair', 'ツーペア', '투페어', 'garden', ['twoPair'],
-      ['留住一对，再凑出另一对。', 'Keep one pair while building a second.', '1組のペアを残し、もう1組をそろえる。', '원페어를 남긴 채 두 번째 원페어를 만듭니다.']],
-    ['groups', '三条与四条', 'Three & Four of a Kind', 'スリーカードとフォーカード', '트리플과 포 카드', 'king', ['three', 'four'],
+      ['用两组同点数牌叠加底分和倍率。', 'Use two matching pairs to stack base points and multiplier.', '2組のペアで基礎点と倍率を重ねます。', '서로 다른 원페어 두 쌍으로 기본 점수와 배수를 쌓습니다.']],
+    ['groups', '三条与四条', 'Three & Four of a Kind', 'スリーカードとフォーカード', '트리플과 포 카드', 'king', ['three', 'four', 'five', 'flushFive'],
       ['集中同一点数，凑成三条或四条。', 'Collect matching ranks for three or four of a kind.', '同じランクを集めて3枚組や4枚組に。', '같은 숫자를 모아 트리플이나 포 카드를 만듭니다.']],
-    ['fullHouse', '葫芦', 'Full House', 'フルハウス', '풀하우스', 'queen', ['fullHouse'],
+    ['fullHouse', '葫芦', 'Full House', 'フルハウス', '풀하우스', 'queen', ['fullHouse', 'flushHouse'],
       ['凑齐三张同点数牌和一对。', 'Combine three matching ranks with a pair.', '同ランク3枚とペアをそろえる。', '같은 숫자 세 장에 원페어를 더합니다.']],
-    ['straight', '顺子', 'Straight', 'ストレート', '스트레이트', 'keeper', ['straight', 'straightFlush'],
-      ['保留连号，补齐五张组成顺子。', 'Keep consecutive ranks and complete a five-card straight.', '連番を残し、5枚のストレートをそろえる。', '연속 숫자를 남겨 다섯 장 스트레이트를 완성합니다.']],
-    ['flush', '同花', 'Flush', 'フラッシュ', '플러시', 'moon', ['flush', 'straightFlush'],
+    ['straight', '五张计分', 'Five Scoring Cards', '得点札5枚', '득점 카드 다섯 장', 'keeper', ['straight', 'straightFlush', 'flush', 'fullHouse', 'five', 'flushHouse', 'flushFive'],
+      ['让五张牌都参与计分，葫芦、同花和顺子都能走这条路线。', 'Make all five cards score with a Full House, Flush, or Straight.', 'フルハウス、フラッシュ、ストレートで5枚すべてを得点札に。', '풀하우스, 플러시, 스트레이트로 다섯 장 모두 득점하세요.']],
+    ['flush', '同花', 'Flush', 'フラッシュ', '플러시', 'moon', ['flush', 'straightFlush', 'flushHouse', 'flushFive'],
       ['集中一种花色，凑满五张。', 'Collect five cards of the same suit.', '同じスートを5枚そろえる。', '같은 무늬의 카드 다섯 장을 모읍니다.']],
     ['utility', '通用支援', 'Utility', '汎用サポート', '범용 지원', 'jack', [],
-      ['为不同构筑补充得分、金币或换牌能力。', 'Support different builds with points, gold, or redraw help.', '得点や金貨、引き直しでさまざまな構成を支援。', '점수, 금화, 카드 교체로 여러 빌드를 지원합니다.']],
+      ['靠本手的计分牌赚金币，或为各种牌型补足分数。', 'Earn gold from the cards that score, or add points to different hand types.', '得点札で金貨を得たり、さまざまな役の得点を補ったりします。', '득점 카드로 금화를 얻거나 여러 족보에 점수를 보탭니다.']],
   ];
 
   function rankCounts(cards) {
@@ -51,9 +51,13 @@
   const formed = c => c.hand.id !== 'high';
   const high = c => c.hand.id === 'high';
   const straight = c => c.hand.id === 'straight' || c.hand.id === 'straightFlush';
-  const flush = c => c.hand.id === 'flush' || c.hand.id === 'straightFlush';
+  const flushHands = new Set(['flush', 'straightFlush', 'flushHouse', 'flushFive']);
+  const flush = c => flushHands.has(c.hand.id);
   const repeated = c => c.lastHand === c.hand.id;
   const upgraded = c => c.planetLevel > 0;
+  const isCourt = card => card.rank >= 11 && card.rank <= 13;
+  const heldScoringRank = ({ keptCards, scoringCards }) => keptCards.some(held =>
+    scoringCards.some(scoring => scoring.rank === held.rank));
   const conditions = {
     any: [() => true, '每次出牌', 'On every play', '出すたび', '카드를 낼 때마다'],
     pair: [paired, '本手含对子', 'When the hand contains a pair', '手にペアがあると', '이번 패에 원페어가 있으면'],
@@ -83,11 +87,11 @@
     runFirst: [(c, f) => c.firstHand && f.longest >= 3, '本站首手含三连号', 'When the first hand at this stop contains three consecutive ranks', 'この駅の初手に3枚以上の連番があると', '이번 역 첫 패에 연속 숫자가 세 장 이상이면'],
     runUpgraded: [(c, f) => upgraded(c) && f.longest >= 3, '本手牌型已升级且含三连号', 'When an upgraded hand contains three consecutive ranks', 'レベルを上げた役に3枚以上の連番があると', '레벨을 올린 족보에 연속 숫자가 세 장 이상이면'],
     straightRepeat: [c => straight(c) && repeated(c), '连续两手打出同一种顺子牌型', 'When you repeat the same straight hand type', '同じストレート系の役を連続で出すと', '같은 스트레이트 계열 족보를 연달아 내면'],
-    flush: [flush, '打出同花或同花顺', 'When you play a flush or straight flush', 'フラッシュかストレートフラッシュを出すと', '플러시나 스트레이트 플러시를 내면'],
-    flushFirst: [c => c.firstHand && flush(c), '本站首手打出同花或同花顺', 'When you open this stop with a flush or straight flush', 'この駅の初手でフラッシュかストレートフラッシュを出すと', '이번 역 첫 패에 플러시나 스트레이트 플러시를 내면'],
+    flush: [flush, '打出同花类牌型', 'When you play a flush-type hand', 'フラッシュ系の役を出すと', '플러시 계열 족보를 내면'],
+    flushFirst: [c => c.firstHand && flush(c), '本站首手打出同花类牌型', 'When you open this stop with a flush-type hand', 'この駅の初手でフラッシュ系の役を出すと', '이번 역 첫 패에 플러시 계열 족보를 내면'],
     flushRepeat: [c => flush(c) && repeated(c), '连续两手打出同一种同花牌型', 'When you repeat the same flush hand type', '同じフラッシュ系の役を連続で出すと', '같은 플러시 계열 족보를 연달아 내면'],
     flushFour: [c => c.cards.length >= 4 && c.cards.every(card => card.suit === c.cards[0].suit), '打出至少四张牌且全部同花色', 'When you play at least four cards all of the same suit', '同じスートだけで4枚以上出すと', '같은 무늬로만 네 장 이상 내면'],
-    flushUpgraded: [c => flush(c) && upgraded(c), '打出已升级的同花或同花顺', 'When you play an upgraded flush or straight flush', 'レベルを上げたフラッシュかストレートフラッシュを出すと', '레벨을 올린 플러시나 스트레이트 플러시를 내면'],
+    flushUpgraded: [c => flush(c) && upgraded(c), '打出已升级的同花类牌型', 'When you play an upgraded flush-type hand', 'レベルを上げたフラッシュ系の役を出すと', '레벨을 올린 플러시 계열 족보를 내면'],
     pairAndRun: [(c, f) => paired(c, f) && f.longest >= 3, '本手同时含对子和三连号', 'When the hand contains a pair and three consecutive ranks', 'ペアと3枚以上の連番が両方あると', '원페어와 세 장 이상의 연속 숫자가 함께 있으면'],
     level: [upgraded, '打出已升级的牌型', 'When you play an upgraded hand type', 'レベルを上げた役を出すと', '레벨을 올린 족보를 내면'],
     levelFirst: [c => c.firstHand && upgraded(c), '本站首手打出已升级的牌型', 'When the first hand at this stop has an upgraded type', 'この駅の初手にレベルを上げた役を出すと', '이번 역 첫 패에 레벨을 올린 족보를 내면'],
@@ -106,9 +110,138 @@
     highShort: [c => high(c) && c.cards.length <= 2, '只打一张或两张牌，牌型为高牌', 'When you play high card using one or two cards', '1枚か2枚でハイカードを出すと', '한 장이나 두 장으로 하이 카드를 내면'],
     highSingle: [c => high(c) && c.cards.length === 1, '只打一张高牌', 'When you play a single high card', '1枚でハイカードを出すと', '하이 카드를 한 장만 내면'],
     highRepeat: [c => high(c) && repeated(c), '连续两手打出高牌', 'When you play high card twice in a row', 'ハイカードを2回続けて出すと', '하이 카드를 두 번 연달아 내면'],
+    fullHouseReserve: [c => c.hand.id === 'fullHouse' && heldScoringRank(c),
+      '打出葫芦，且留牌中有一张与计分牌点数相同', 'When you play a Full House and keep a card matching any scoring rank',
+      'フルハウスを出し、得点札と同じランクの札を手札に残すと', '풀하우스를 내고 득점 카드와 같은 숫자의 카드를 손에 남기면'],
+    redrawRunFour: [(c, f) => c.swapsUsed > 0 && f.longest >= 4,
+      '本站换过牌且本手含四连号', 'When you play four consecutive ranks after redrawing at this stop',
+      'この駅で引き直した後に4連番以上を出すと', '이번 역에서 교체한 뒤 연속 숫자 네 장 이상을 내면'],
+    straightSwitch: [c => c.changed && straight(c),
+      '从上一手的不同牌型切换到顺子或同花顺', 'When you switch from a different hand type to a Straight or Straight Flush',
+      '直前とは異なるストレートかストレートフラッシュを出すと', '직전과 다른 족보의 스트레이트나 스트레이트 플러시를 내면'],
+    highFirstCourtHeld: [c => c.firstHand && high(c) && c.cards.length === 1 && c.keptCards.some(isCourt),
+      '本站首手只打一张高牌且留有 J、Q 或 K', 'When you open the stop with a single High Card and keep a J, Q, or K',
+      'この駅の初手でハイカードを1枚だけ出し、J・Q・Kのいずれかを手札に残すと', '이번 역 첫 패에서 하이 카드 한 장만 내고 J, Q, K 중 하나를 손에 남기면'],
+    sameParityTwoPair: [(c, f) => c.hand.id === 'twoPair' && f.pairs[0] % 2 === f.pairs[1] % 2,
+      '两对的点数同为奇数或同为偶数（A 按 14 算）', 'When both ranks of your Two Pair are odd or both even (Ace counts as 14)',
+      'ツーペアのランクが両方奇数か両方偶数だと（Aは14）', '투페어의 두 숫자가 모두 홀수거나 모두 짝수면(A는 14)'],
+    lastHighSingle: [c => c.handsLeft === 1 && high(c) && c.cards.length === 1,
+      '本站只剩最后一次出牌时，只打一张高牌', 'When you play a single High Card on the last available hand at this stop',
+      'この駅で最後に出せる手でハイカードを1枚だけ出すと', '이번 역에서 낼 수 있는 마지막 패로 하이 카드 한 장만 내면'],
+    incompleteRunUpgraded: [(c, f) => upgraded(c) && f.longest >= 4 && !straight(c),
+      '本手牌型已用星历升级，含四连号但未组成顺子或同花顺', 'When a Planet-upgraded hand contains four consecutive ranks without making a Straight or Straight Flush',
+      '星暦で強化した手に4連番があり、ストレートでもストレートフラッシュでもないと', '별자리표로 올린 패에 네 장 연속 숫자가 있고 스트레이트나 스트레이트 플러시가 아니면'],
+    flushAfterHigh: [c => c.lastHand === 'high' && flush(c),
+      '上一手为高牌，本手为同花类牌型', 'When you follow High Card with a flush-type hand',
+      'ハイカードの次にフラッシュ系の役を出すと', '하이 카드 다음에 플러시 계열 족보를 내면'],
+    mixedScoringEnchants: [({ scoringCards }) =>
+      [card => card.seal, card => card.mark, card => card.finish].filter(kind => scoringCards.some(kind)).length >= 2,
+      '计分牌合计带有灯印、牌纹、工艺中的至少两类', 'When scoring cards have at least two enchantment categories among Lantern Seal, Mark, and Finish',
+      '得点札に灯印・模様・仕上げのうち2種類以上がそろうと', '득점 카드에 등불 인장, 문양, 마감 중 두 종류 이상이 모이면'],
+    singleLowKicker: [({ cards, scoringCards }) => cards.length === scoringCards.length + 1 &&
+      cards.some(card => card.rank <= 5 && !scoringCards.includes(card)),
+      '恰有一张不计分牌，且点数为 2 至 5', 'When exactly one played card does not score and its rank is 2–5',
+      '得点しない札がちょうど1枚でランクが2～5だと', '득점하지 않는 카드가 정확히 한 장이고 숫자가 2~5이면'],
+    upgradedWithoutSwap: [c => c.planetLevel >= 2 && c.swapsUsed === 0,
+      '本手牌型已用星历升级至少两次，且本站还未换牌', 'When the hand type has at least two Planet upgrades and you have not redrawn at this stop',
+      '星暦で2回以上強化した役を、この駅で一度も引き直さずに出すと', '별자리표로 두 번 이상 올린 족보를 이번 역에서 한 번도 교체하지 않고 내면'],
+  };
+
+  const enchanted = card => Boolean(card.seal || card.mark || card.finish);
+  const copperBrake = card => card.finish === 'brake-shoe';
+  const lowRank = card => card.rank <= 8;
+  const courtOrAce = card => card.rank >= 11;
+  const exactHand = (context, id) => context.hand.id === id;
+  const hasScoring = (context, predicate) => context.scoringCards.some(predicate);
+  const countScoring = (context, predicate) => context.scoringCards.filter(predicate).length;
+
+  function scoringGroupCount(cards, size) {
+    let groups = 0;
+    for (const count of rankCounts(cards).values()) {
+      if (count >= size) groups++;
+    }
+    return groups;
+  }
+
+  const playedConditions = {
+    containsPair: [c => scoringGroupCount(c.scoringCards, 2) >= 1,
+      '计分牌含对子', 'When your scoring cards contain a Pair', '得点札にペアがあれば、', '득점 카드에 원페어가 있으면'],
+    containsTwoPair: [c => scoringGroupCount(c.scoringCards, 2) >= 2,
+      '计分牌含两对', 'When your scoring cards contain Two Pair', '得点札に異なるランクのペアが2組あれば、', '득점 카드에 서로 다른 원페어가 두 쌍 있으면'],
+    containsThree: [c => scoringGroupCount(c.scoringCards, 3) >= 1,
+      '计分牌含三条', 'When your scoring cards contain Three of a Kind', '得点札に同じランクの札が3枚以上あれば、', '득점 카드에 같은 숫자의 카드가 세 장 이상 있으면'],
+    threeScoring: [c => c.scoringCards.length === 3,
+      '三张牌计分', 'When exactly three cards score', '得点札がちょうど3枚なら、', '득점 카드가 정확히 세 장이면'],
+    threeOrMoreScoring: [c => c.scoringCards.length >= 3,
+      '至少三张牌计分', 'When at least three cards score', '得点札が3枚以上なら、', '득점 카드가 세 장 이상이면'],
+    fourOrMoreScoring: [c => c.scoringCards.length >= 4,
+      '至少四张牌计分', 'When at least four cards score', '得点札が4枚以上なら、', '득점 카드가 네 장 이상이면'],
+    fiveScoring: [c => c.scoringCards.length === 5,
+      '五张牌全部计分', 'When all five cards score', '5枚すべてが得点札なら、', '다섯 장 모두 득점하면'],
+    lowHigh: [c => high(c) && hasScoring(c, lowRank),
+      '计分高牌为 2 至 8', 'When your scoring High Card is ranked 2–8', '得点するハイカードが2～8なら、', '득점 하이 카드가 2~8이면'],
+    faceHigh: [c => high(c) && hasScoring(c, isCourt),
+      '计分高牌为 J、Q 或 K', 'When your scoring High Card is a J, Q, or K', '得点するハイカードがJ・Q・Kのどれかなら、', '득점 하이 카드가 J, Q, K 중 하나이면'],
+    aceHigh: [c => high(c) && hasScoring(c, card => card.rank === 14),
+      '用 A 打出高牌', 'When your scoring High Card is an Ace', 'Aでハイカードを出すと、', 'A로 하이 카드를 내면'],
+    enhancedHigh: [c => high(c) && hasScoring(c, enchanted),
+      '计分高牌带附魔', 'When your scoring High Card is enchanted', '得点するハイカードが強化済みなら、', '득점 하이 카드가 강화되었으면'],
+    brakeHigh: [c => high(c) && hasScoring(c, copperBrake),
+      '计分高牌带铜闸压纹', 'When your scoring High Card has Brakeplate Etch', '得点するハイカードに制輪の刻紋があれば、', '득점 하이 카드에 구리 제동판 각인이 있으면'],
+    pairLowScoring: [c => exactHand(c, 'pair') && hasScoring(c, lowRank),
+      '打出 2 至 8 的对子', 'When you play a Pair ranked 2–8', '2～8のワンペアを出すと、', '2~8 원페어를 내면'],
+    pairHighScoring: [c => exactHand(c, 'pair') && hasScoring(c, card => card.rank >= 9),
+      '打出 9 至 A 的对子', 'When you play a Pair ranked 9–A', '9～Aのワンペアを出すと、', '9~A 원페어를 내면'],
+    pairOrThree: [c => c.hand.id === 'pair' || c.hand.id === 'three',
+      '打出对子或三条', 'When you play a Pair or Three of a Kind', 'ワンペアかスリーカードを出すと、', '원페어 또는 트리플을 내면'],
+    exactTwoPair: [c => exactHand(c, 'twoPair'),
+      '打出两对', 'When you play Two Pair', 'ツーペアを出すと、', '투페어를 내면'],
+    courtPair: [c => exactHand(c, 'pair') && hasScoring(c, isCourt),
+      '打出 J、Q 或 K 的对子', 'When you play a Pair of Jacks, Queens, or Kings', 'J・Q・Kのワンペアを出すと、', 'J, Q, K 중 하나로 원페어를 내면'],
+    enchantedPair: [c => exactHand(c, 'pair') && hasScoring(c, enchanted),
+      '对子里有附魔牌', 'When your Pair has an enchanted card', 'ワンペアの得点札に強化済みの札があれば、', '원페어에 강화 카드가 있으면'],
+    sealedPair: [c => exactHand(c, 'pair') && hasScoring(c, card => card.seal),
+      '对子里有灯印牌', 'When your Pair has a Lantern Seal', 'ワンペアの得点札に灯印があれば、', '원페어에 등불 인장이 있으면'],
+    lowTwoPair: [c => exactHand(c, 'twoPair') && c.scoringCards.every(lowRank),
+      '两对的点数都在 2 至 8', 'When both ranks of your Two Pair are 2–8', 'ツーペアの両方のランクが2～8なら、', '투페어의 두 숫자가 모두 2~8이면'],
+    courtTwoPair: [c => exactHand(c, 'twoPair') && hasScoring(c, isCourt),
+      '两对中有 J、Q 或 K 的对子', 'When your Two Pair includes a pair of Jacks, Queens, or Kings', 'ツーペアの片方がJ・Q・Kなら、', '투페어에 J, Q, K 중 하나의 원페어가 있으면'],
+    enchantedTwoPair: [c => exactHand(c, 'twoPair') && hasScoring(c, enchanted),
+      '两对里有附魔牌', 'When your Two Pair has an enchanted scoring card', 'ツーペアの得点札に強化済みの札があれば、', '투페어에 강화된 득점 카드가 있으면'],
+    lowThree: [c => exactHand(c, 'three') && hasScoring(c, lowRank),
+      '打出 2 至 8 的三条', 'When you play Three of a Kind ranked 2–8', '2～8のスリーカードを出すと、', '2~8 트리플을 내면'],
+    courtFullHouse: [c => exactHand(c, 'fullHouse') && hasScoring(c, isCourt),
+      '葫芦里有 J、Q 或 K', 'When your Full House includes a J, Q, or K', 'フルハウスにJ・Q・Kのどれかがあれば、', '풀하우스에 J, Q, K 중 하나가 있으면'],
+    royalFlush: [c => flush(c) && hasScoring(c, courtOrAce),
+      '同花类牌型含 J、Q、K、A 中任一张', 'When your flush-type hand includes a J, Q, K, or A', 'フラッシュ系の役にJ・Q・K・Aのどれかがあれば、', '플러시 계열 족보에 J, Q, K, A 중 하나가 있으면'],
+    sealedFlush: [c => flush(c) && hasScoring(c, card => card.seal),
+      '同花类牌型里有灯印牌', 'When your flush-type hand includes a Lantern Seal', 'フラッシュ系の役に灯印があれば、', '플러시 계열 족보에 등불 인장이 있으면'],
+    fiveWithAce: [c => c.scoringCards.length === 5 && hasScoring(c, card => card.rank === 14),
+      '五张计分牌中有 A', 'When all five cards score and one is an Ace', '5枚すべてが得点札で、その中にAがあれば、', '다섯 장 모두 득점하고 그중 A가 있으면'],
+    fiveEnhanced: [c => c.scoringCards.length === 5 && hasScoring(c, enchanted),
+      '五张计分牌中有附魔牌', 'When all five cards score and at least one is enchanted', '5枚すべてが得点札で、強化済みの札があれば、', '다섯 장 모두 득점하고 강화 카드가 있으면'],
+    fiveWithTwoEnchanted: [c => c.scoringCards.length === 5 && countScoring(c, enchanted) >= 2,
+      '五张计分牌中至少两张带附魔', 'When all five cards score and at least two are enchanted', '5枚すべてが得点札で、強化済みの札が2枚以上なら、', '다섯 장 모두 득점하고 그중 두 장 이상이 강화되었으면'],
+    enhancedScoring: [c => hasScoring(c, enchanted),
+      '有附魔牌计分', 'When an enchanted card scores', '強化済みの札が得点すると、', '강화 카드가 득점하면'],
+    threeEnhancedScoring: [c => countScoring(c, enchanted) >= 3,
+      '至少三张附魔牌计分', 'When at least three enchanted cards score', '強化済みの札が3枚以上得点すると、', '강화 카드가 세 장 이상 득점하면'],
+    sealedScoring: [c => hasScoring(c, card => card.seal),
+      '有灯印牌计分', 'When a card with a Lantern Seal scores', '灯印付きの札が得点すると、', '등불 인장 카드가 득점하면'],
+    sealReplayed: [c => c.sealReplays > 0,
+      '本手有灯印牌复打', 'When a Lantern Seal card replays this hand', '灯印付きの札が追い計算されたら、', '등불 인장 카드가 이번 손에 다시 득점하면'],
+    brakeScoring: [c => hasScoring(c, copperBrake),
+      '铜闸压纹牌计分', 'When a card with Brakeplate Etch scores', '制輪の刻紋が付いた札が得点すると、', '구리 제동판 각인이 있는 카드가 득점하면'],
+    finishScoring: [c => hasScoring(c, card => card.finish),
+      '有工艺牌计分', 'When a card with a Finish scores', '仕上げ付きの札が得点すると、', '마감 카드가 득점하면'],
+    replayScoring: [c => c.cardReplays > 0,
+      '本手触发复打', 'When a scoring card is replayed', '得点札が追い計算されると、', '득점 카드가 다시 득점하면'],
+    replayGroup: [c => conditions.groupHand[0](c) && c.cardReplays > 0,
+      '三条或四条触发复打', 'When Three or Four of a Kind triggers a replay', 'スリーカードかフォーカードで追い計算が発動すると、', '트리플이나 포 카드에서 다시 득점이 발동하면'],
   };
 
   function matches(trigger, context) {
+    if (Object.hasOwn(playedConditions, trigger)) return playedConditions[trigger][0](context);
     return conditions[trigger][0](context, analyze(context.cards));
   }
 
@@ -171,12 +304,22 @@
     gap: [c => findRun(c, 3, [1]), '填上保留的两张牌中间缺的一个点数', 'fill a one-rank gap between held cards', '残した2枚の間の欠けたランクを補う', '남긴 두 장 사이의 빠진 숫자를 채움'],
     runConnect: [c => findRun(c, 3, [0, 1, 2]), '找一张能和保留的两张牌组成三连号的牌', 'find a card that forms a three-rank run with two held cards', '残した2枚と3連番になる1枚を探す', '남긴 두 장과 세 장 연속을 이루는 카드를 찾음'],
     runExtend: [c => findRun(c, 4, [0, 3]), '把保留的三连号补成四连号', 'extend a held three-card run to four', '残した3連番を4連番に', '남긴 세 장 연속을 네 장 연속으로'],
+    runFinish: [c => findRun(c, 5, [0, 1, 2, 3, 4]),
+      '找能把保留的四个点数补成五连号的牌', 'find a card that completes five consecutive ranks from four kept ranks',
+      '残した4ランクを5連番にする札を探す', '남긴 네 숫자를 다섯 장 연속으로 만드는 카드를 찾음'],
     fullHouse: [c => {
       const values = [...c.values()];
       if (values.includes(3) && values.includes(2)) return [];
       if (values.includes(3)) return seekRules.pair[0](c);
       return values.filter(n => n === 2).length >= 2 ? seekRules.three[0](c) : [];
     }, '给保留的两对，或三条加单张，补成葫芦', 'complete a full house from two pairs or a triple and a spare card', '残したツーペアか、3枚組と端札をフルハウスに', '남긴 투페어나 세 장과 낱장을 풀하우스로'],
+    fullHouseReserve: [c => {
+      const values = [...c.values()];
+      return values.includes(3) && values.includes(2)
+        ? [...c].filter(([, n]) => n === 2 || n === 3).map(([rank]) => rank)
+        : seekRules.fullHouse[0](c);
+    }, '补成葫芦。若已凑成葫芦，改找同点数的备用牌', 'complete a Full House or find a matching spare if it is already complete',
+      'フルハウスを完成させる。完成済みなら、そのどちらかのランクの予備札を探す', '풀하우스를 완성하고, 이미 완성했다면 해당 숫자 중 하나의 예비 카드를 찾음'],
   };
 
   const formats = {
@@ -209,6 +352,33 @@
   ];
 
   const mechanics = {
+    lowFullHouse: {
+      text: value => [
+        `打出葫芦时，每张点数为 2 至 8 的计分牌使底分 +${value}。`,
+        `When you play a Full House, gain +${value} base points per scoring card ranked 2–8.`,
+        `フルハウスを出すと、ランクが2～8の得点札1枚につき基礎点 +${value}。`,
+        `풀하우스를 내면 숫자 2~8의 득점 카드 한 장당 기본 점수 +${value}.`,
+      ],
+      amount: ({ scoringCards }, value) => scoringCards.filter(card => card.rank <= 8).length * value,
+    },
+    heldCourtTwoPair: {
+      text: value => [
+        `只打四张组成两对时，留牌中的每张 J、Q 或 K 使结算分 +${value}。`,
+        `Play exactly four cards as Two Pair. Gain +${value} final points for each J, Q, or K kept in hand.`,
+        `4枚だけでツーペアを出すと、手札に残したJ・Q・K1枚につき最終得点 +${value}。`,
+        `네 장만 내서 투페어를 만들면 손에 남긴 J, Q, K 한 장당 최종 점수 +${value}.`,
+      ],
+      amount: ({ cards, keptCards }, value) => cards.length === 4 ? keptCards.filter(isCourt).length * value : 0,
+    },
+    heldBelowFour: {
+      text: value => [
+        `打出四条时，留牌中每张点数低于四条的牌使结算分 +${value}。`,
+        `When you play Four of a Kind, gain +${value} final points per kept card below the rank of the four.`,
+        `フォーカードを出すと、そのランクより低い手札1枚につき最終得点 +${value}。`,
+        `포카드를 내면 포카드 숫자보다 낮은 손패 한 장당 최종 점수 +${value}.`,
+      ],
+      amount: ({ scoringCards, keptCards }, value) => keptCards.filter(card => card.rank < scoringCards[0].rank).length * value,
+    },
     brakeTender: {
       text: value => [
         `每张生效的铜闸留纹使本手底分 +${value}，最多 +${value * MAX_BRAKE_TENDER_CARDS}。`,
@@ -500,6 +670,8 @@
 
   const commonJs = typeof module === 'object' && module.exports;
   const roster = root.BurrowRabbitRoster || (commonJs ? require('./rabbits-roster.js') : []);
+  const playedBalance = root.BurrowPlayedBalance || (commonJs ? require('./played-balance.js') : { rules: [], overrides: [], groupRules: [], strategyRules: [] });
+  const crewRebuild = root.BurrowCrewRebuild || (commonJs ? require('./crew-rebuild.js') : { rules: [], newCards: [] });
 
   const signatureIds = new Set([
     'rabbit-cellar-ember', 'rabbit-pocket-flap', 'rabbit-middle-folio', 'rabbit-backdrop-rig',
@@ -521,7 +693,7 @@
     'rabbit-carry-over': ['straightRepeat', 'factor', 4],
   };
 
-  function createRabbit([id, name, en, ja, ko, family, price, trigger, lane, value, train, seekRule, mechanic]) {
+  function createArchivedRabbit([id, name, en, ja, ko, family, price, trigger, lane, value, train, seekRule, mechanic, packStockVersion]) {
     const signature = signatureIds.has(id);
     const searchGrowth = train?.[3];
     const custom = mechanics[mechanic];
@@ -534,6 +706,7 @@
     const entry = {
       id, name, family, price, trigger, lane, power: value, description: text[0], art: groupIndex[family].art,
       ...(signature && { signature }),
+      ...(packStockVersion && { packStockVersion }),
       ...(searchGrowth && { searchGrowth }),
       ...(mechanic && { mechanic }), ...(special && { special }),
       ...(custom?.term && { term: custom.term, comparisonVersion: 2 }),
@@ -553,11 +726,334 @@
     return Object.freeze(entry);
   }
 
-  const list = Object.freeze(roster.map(row => createRabbit(row)));
-  const byId = Object.freeze(Object.fromEntries(list.map(rabbit => [rabbit.id, rabbit])));
+  const playedAmounts = {
+    eachScoring: [c => c.scoringCards.length, '每张计分牌', 'per scoring card', '得点札1枚につき', '득점 카드 한 장당'],
+    eachEnhanced: [c => countScoring(c, enchanted), '每张附魔计分牌', 'per enchanted scoring card', '強化済みの得点札1枚につき', '강화된 득점 카드 한 장당'],
+    eachSealed: [c => countScoring(c, card => card.seal), '每张计分灯印牌', 'per scoring Lantern Seal card', '灯印付きの得点札1枚につき', '득점한 등불 인장 카드 한 장당'],
+    eachLow: [c => countScoring(c, lowRank), '每张 2 至 8 的计分牌', 'per scoring card ranked 2–8', '2～8の得点札1枚につき', '2~8 득점 카드 한 장당'],
+    eachRoyal: [c => countScoring(c, courtOrAce), '每张计分的 J、Q、K 或 A', 'per scoring J, Q, K, or A', '得点するJ・Q・K・Aの1枚につき', '득점하는 J, Q, K, A 한 장당'],
+    eachRankPoints: [c => c.scoringCards.reduce((total, card) => total + c.rankPoints(card.rank), 0),
+      '计分牌每有 1 点牌点', 'per card point on the scoring card', '得点札のカード点1点につき', '득점 카드의 카드 점수 1점당'],
+    eachReplay: [c => c.cardReplays, '每触发一次复打', 'per replay', '追い計算1回につき', '다시 득점이 발동할 때마다'],
+    eachPlanet: [c => c.planetLevel, '本手牌型每升一级', 'per Planet level of the played hand type', '出した役に対する星暦レベル1につき', '이번 족보의 별자리표 레벨당'],
+    eachFinish: [c => countScoring(c, card => card.finish), '每张带工艺的计分牌', 'per scoring card with a Finish', '仕上げ付きの得点札1枚につき', '마감된 득점 카드 한 장당'],
+    eachBrake: [c => countScoring(c, copperBrake), '每张计分的铜闸压纹牌', 'per scoring card with Brakeplate Etch', '得点する制輪の刻紋札1枚につき', '득점한 구리 제동판 각인 카드 한 장당'],
+  };
+
+  const scoredCardTraits = {
+    scoreAny: [() => true, ['每张牌每次计分', 'Each time any card scores', '札が得点するたび', '카드가 득점할 때마다']],
+    scoreLowInFive: [({ card, scoringCards }) => scoringCards.length === 5 && lowRank(card),
+      ['五张牌都计分时，2 至 8 每次计分', 'Each time a 2–8 scores in a five-card scoring hand',
+        '得点札が5枚なら、2～8の札が得点するたび', '다섯 장이 모두 득점하고 2~8 카드가 득점할 때마다']],
+    scoreGroupOfThree: [({ card, scoringCards }) => scoringCards.filter(other => other.rank === card.rank).length >= 3,
+      ['同点数至少三张计分时，这些牌每次计分', 'Each time a card in a scoring group of 3 or more matching ranks scores',
+        '同じランクの得点札が3枚以上なら、その札が得点するたび', '같은 숫자의 득점 카드가 세 장 이상이면 해당 카드가 득점할 때마다']],
+    scoreFinish: [({ card }) => Boolean(card.finish),
+      ['工艺牌每次计分', 'Each time a card with a Finish scores', '仕上げ付きの札が得点するたび', '마감 카드가 득점할 때마다']],
+    scoreTwoPair: [({ hand }) => hand.id === 'twoPair',
+      ['打出两对时，每张牌每次计分', 'Each time a card scores in Two Pair', 'ツーペアの札が得点するたび', '투페어 카드가 득점할 때마다']],
+    scoreFlush: [flush,
+      ['打出同花类牌型时，每张牌每次计分', 'Each time a card scores in a flush-type hand',
+        'フラッシュ系の役の札が得点するたび', '플러시 계열 카드가 득점할 때마다']],
+    scoreFourOfAKind: [({ hand }) => hand.id === 'four',
+      ['打出四条时，每张牌每次计分', 'Each time a card scores in Four of a Kind', 'フォーカードの札が得点するたび', '포 카드가 득점할 때마다']],
+  };
+
+  const cardTraits = {
+    firstSealReplay: {
+      method: 'repeatCard',
+      test: ({ card, scoringCards, replay }) => !replay && card.seal && scoringCards.find(candidate => candidate.seal)?.id === card.id,
+      text: value => [
+        `首张计分灯印牌复打 ${value} 次。`, `Replay the first scoring Lantern Seal card ${value === 1 ? 'once' : `${value} times`}.`,
+        `最初に得点する灯印付きの札を${value}回追い計算する。`, `처음 득점하는 등불 인장 카드를 ${value}회 다시 계산합니다.`,
+      ],
+    },
+    firstThreeSealReplay: {
+      method: 'repeatCard',
+      test: ({ card, scoringCards, replay }) => !replay && card.seal &&
+        scoringCards.filter(candidate => candidate.seal).slice(0, 3).some(candidate => candidate.id === card.id),
+      text: value => [
+        `前 3 张计分灯印牌各复打 ${value} 次。`,
+        `Replay each of the first 3 scoring Lantern Seal cards ${value === 1 ? 'once' : `${value} times`}.`,
+        `灯印付きの得点札は、先頭から3枚まで${value}回ずつ追い計算する。`,
+        `득점하는 등불 인장 카드 중 앞에서 3장까지 각각 ${value}회 다시 계산합니다.`,
+      ],
+    },
+    scoringSeal: {
+      method: 'onScore',
+      test: ({ card }) => Boolean(card.seal),
+      text: value => [
+        `灯印牌每次计分，底分 +${value}。`, `Each time a Lantern Seal card scores, gain +${value} base points.`,
+        `灯印付きの札が得点するたび、基礎点 +${value}。`, `등불 인장 카드가 득점할 때마다 기본 점수 +${value}.`,
+      ],
+    },
+    replayedSeal: {
+      method: 'onScore',
+      test: ({ card, replay }) => Boolean(replay && card.seal),
+      text: value => [
+        `灯印牌每次复打，倍率 +${value}。`, `Each time a Lantern Seal card replays, gain +${value} multiplier.`,
+        `灯印付きの札が追い計算されるたび、倍率 +${value}。`, `등불 인장 카드가 다시 득점할 때마다 배수 +${value}.`,
+      ],
+    },
+  };
+
+  function threeGrowthDescription(value, { count, bonus }) {
+    const maximum = value + count * bonus;
+    return [
+      `打出三条，底分 +${value}。每次三条后，本卡再 +${bonus} 底分，最高 +${maximum}。`,
+      `Play Three of a Kind for +${value} base points. After each Three of a Kind, this bonus grows by ${bonus} to a maximum of +${maximum}.`,
+      `スリーカードを出すと基礎点 +${value}。精算後、このカードの加点が${bonus}増える。最大 +${maximum}。`,
+      `트리플을 내면 기본 점수 +${value}. 트리플 정산 후 이 카드의 보너스가 ${bonus}씩 오릅니다. 최대 +${maximum}.`,
+    ];
+  }
+
+  function threeSurgeDescription([zh, en, ja, ko], multiplier) {
+    return [
+      `${zh}含三条时，倍率再 ×${multiplier}。`,
+      `${en} If they contain Three of a Kind, also gain ×${multiplier} multiplier.`,
+      `${ja}得点札に同じランクの札が3枚以上あれば、さらに倍率 ×${multiplier}。`,
+      `${ko} 득점 카드에 같은 숫자가 세 장 이상 있으면 배수 ×${multiplier}도 적용됩니다.`,
+    ];
+  }
+
+  function conditionalReward([zh, en, ja, ko], lane, value, chance) {
+    const [gainZh, gainEn, gainJa, gainKo] = formats[lane](value);
+    return [
+      `${zh}，${chance ? `${chance}% 概率` : ''}${gainZh}。`,
+      `${en}, ${chance ? `${chance}% chance for ` : ''}${gainEn}.`,
+      `${ja.replace(/、$/, '')}、${chance ? `${chance}%の確率で` : ''}${gainJa}。`,
+      `${ko} ${chance ? `${chance}% 확률로 ` : ''}${gainKo}.`,
+    ];
+  }
+
+  function growingReward([zh, en, ja, ko], lane, value, { count, bonus }) {
+    const maximum = value + count * bonus;
+    const [unitZh, unitEn, unitJa, unitKo] = trainingUnits[lane];
+    return [
+      `${zh}触发后，本卡${unitZh}加成 +${bonus}，最高 +${maximum}。`,
+      `${en} After it triggers, this card gains +${bonus} ${unitEn}, up to +${maximum}.`,
+      `${ja}発動後、この札の${unitJa}ボーナス +${bonus}。最大 +${maximum}。`,
+      `${ko} 발동 후 이 카드의 ${unitKo} 보너스가 +${bonus} 증가합니다. 최대 +${maximum}.`,
+    ];
+  }
+
+  function currentDescription(trigger, lane, value, amountType) {
+    const [, zh, en, ja, ko] = playedConditions[trigger] || conditions[trigger];
+    const gain = formats[lane](value);
+    const amount = playedAmounts[amountType];
+    if (!amount) return [`${zh}，${gain[0]}。`, `${en}, ${gain[1]}.`, `${ja.replace(/、$/, '')}、${gain[2]}。`, `${ko} ${gain[3]}.`];
+    const [, eachZh, eachEn, eachJa, eachKo] = amount;
+    const leading = {
+      eachEnhanced: 'enhancedScoring', eachSealed: 'sealedScoring', eachReplay: 'replayScoring', eachPlanet: 'level', eachFinish: 'finishScoring', eachBrake: 'brakeScoring',
+    }[amountType];
+    const omitCondition = trigger === 'any' || trigger === leading;
+    return [
+      `${omitCondition ? '' : `${zh}，`}${eachZh}，${gain[0]}。`,
+      `${omitCondition ? '' : `${en}, `}${gain[1]} ${eachEn}.`,
+      `${omitCondition ? '' : `${ja.replace(/、$/, '')}、`}${eachJa}${gain[2]}。`,
+      `${omitCondition ? '' : `${ko} `}${eachKo} ${gain[3]}.`,
+    ];
+  }
+
+  function createPlayedRabbit(archived, [, trigger, lane, value, options]) {
+    const { id, name, price, art, signature, packStockVersion, comparisonVersion } = archived;
+    const { amountType, family = archived.family, growth, surge, sealReplayPriority, chance } =
+      typeof options === 'string' ? { amountType: options } : options || {};
+    const scored = scoredCardTraits[trigger];
+    const cardTrait = cardTraits[trigger] || (scored && { method: 'onScore', test: scored[0] });
+    const condition = playedConditions[trigger] || conditions[trigger];
+    const test = cardTrait?.test || condition[0];
+    let baseText;
+    if (scored || chance) baseText = conditionalReward(scored ? scored[1] : condition.slice(1), lane, value, chance);
+    else if (cardTrait) baseText = cardTrait.text(value);
+    else if (growth && trigger === 'threeExact') baseText = threeGrowthDescription(value, growth);
+    else {
+      baseText = currentDescription(trigger, lane, value, amountType);
+      if (growth) baseText = growingReward(baseText, lane, value, growth);
+    }
+    const text = surge ? threeSurgeDescription(baseText, surge.multiplier) : baseText;
+    const amount = playedAmounts[amountType]?.[0];
+    textTable.push(text);
+    const surgeTest = surge && playedConditions[surge.trigger][0];
+    const entry = {
+      id, name, family, price, art, trigger, lane, power: value, description: text[0],
+      ...(signature && { signature }), ...(packStockVersion && { packStockVersion }),
+      ...(comparisonVersion && { comparisonVersion }), ...(amountType && { mechanic: amountType }),
+      ...(sealReplayPriority && { sealReplayPriority }),
+      ...(chance && { chance, chanceTest: test }),
+      points(context) {
+        if (cardTrait || !matches(trigger, context)) return 0;
+        return amount ? value * amount(context) : value + (growth ? (context.growth || 0) * growth.bonus : 0);
+      },
+    };
+    if (cardTrait) entry[cardTrait.method] = context => test(context) ? value : 0;
+    if (surgeTest) entry.surge = context => surgeTest(context) ? surge.multiplier : 0;
+    if (growth) {
+      entry.growthCap = growth.count;
+      entry.growthStep = growth.bonus;
+      entry.grow = context => Number(test(context));
+    }
+    const rules = { trigger, lane, value, ...(amountType && { mechanic: amountType }),
+      ...(cardTrait && { method: cardTrait.method }), ...(growth && { growth }), ...(surge && { surge }),
+      ...(sealReplayPriority && { sealReplayPriority }), ...(chance && { chance }) };
+    entry.sourceCode = [JSON.stringify(rules, null, 2), test.toString(), amount?.toString(),
+      cardTrait && entry[cardTrait.method].toString(), growth && entry.grow.toString(),
+      surgeTest && surgeTest.toString(), entry.surge?.toString()].filter(Boolean).join('\n\n');
+    return Object.freeze(entry);
+  }
+
+  const prePlayedBalance = Object.freeze(Object.fromEntries(roster.map(row => [row[0], createArchivedRabbit(row)])));
+
+  function withPlayedOverrides(previous, rules) {
+    return Object.freeze({
+      ...previous,
+      ...Object.fromEntries(rules.map(row => [row[0], createPlayedRabbit(prePlayedBalance[row[0]], row)])),
+    });
+  }
+
+  const crewConditions = {
+    enchantedScoring: playedConditions.enhancedScoring,
+    brakeHigh: [playedConditions.brakeHigh[0], '计分高牌带铜亮面', 'When your scoring High Card has Copper Finish', '得点するハイカードに銅光沢仕上げがあれば', '득점 하이 카드에 구리 광택 마감이 있으면'],
+    brakeScoring: [playedConditions.brakeScoring[0], '铜亮面牌计分', 'When a Copper Finish card scores', '銅光沢仕上げの札が得点すると', '구리 광택 마감 카드가 득점하면'],
+    lowScoring: [c => hasScoring(c, lowRank), '计分牌中有 2 至 8', 'When a 2–8 scores', '2～8の札が得点すると', '2~8 카드가 득점하면'],
+    courtScoring: [c => hasScoring(c, isCourt), '计分牌中有 J、Q 或 K', 'When a J, Q, or K scores', 'J・Q・Kの札が得点すると', 'J, Q, K 카드가 득점하면'],
+    aceScoring: [c => hasScoring(c, card => card.rank === 14), '计分牌中有 A', 'When an Ace scores', 'Aが得点すると', 'A 카드가 득점하면'],
+    allScoring: [c => c.scoringCards.length === c.cards.length, '打出的牌全部计分', 'When every played card scores', '出した札がすべて得点すると', '낸 카드가 모두 득점하면'],
+    twoReplays: [c => c.cardReplays >= 2, '至少复打两次', 'After at least two replays', '追い計算が2回以上なら', '다시 득점이 두 번 이상이면'],
+    luckHit: [c => c.luckHits > 0, '已有概率效果命中', 'After an earlier chance effect hits', '先に確率効果が当たっていれば', '앞서 확률 효과가 적중했으면'],
+    lowCoins: [c => c.coins <= 5, '金币不超过 5 枚', 'With 5 gold or less', '金貨が5枚以下なら', '금화가 5개 이하면'],
+    rich: [c => c.coins >= 18, '至少有 18 枚金币', 'With at least 18 gold', '金貨が18枚以上なら', '금화가 18개 이상이면'],
+    deckTrimmed: [c => c.deckSize <= 44, '牌组不超过 44 张', 'With 44 cards or fewer in your deck', 'デッキが44枚以下なら', '덱이 44장 이하면'],
+    spentRedraw: [c => c.swapsUsed > 0, '本站换过牌', 'After redrawing at this stop', 'この駅で引き直していれば', '이번 역에서 카드를 교체했으면'],
+    doubleFinish: [c => countScoring(c, card => card.finish) >= 2, '至少两张工艺牌计分', 'When at least two cards with a Finish score', '仕上げ付きの札が2枚以上得点すると', '마감 카드가 두 장 이상 득점하면'],
+    four: [c => exactHand(c, 'four'), ...conditions.four.slice(1)],
+  };
+
+  const crewFilters = {
+    any: scoredCardTraits.scoreAny,
+    first: [c => c.card === c.scoringCards[0], ['首张计分牌', 'your first scoring card', '最初の得点札', '첫 득점 카드']],
+    last: [c => c.card === c.scoringCards.at(-1), ['末张计分牌', 'your last scoring card', '最後の得点札', '마지막 득점 카드']],
+    low: [c => lowRank(c.card), ['2 至 8 的计分牌', 'scoring cards ranked 2–8', '2～8の得点札', '2~8 득점 카드']],
+    court: [c => isCourt(c.card), ['计分的 J、Q、K', 'scoring J, Q, and K cards', 'J・Q・Kの得点札', '득점하는 J, Q, K 카드']],
+    ace: [c => c.card.rank === 14, ['计分的 A', 'scoring Aces', 'Aの得点札', '득점하는 A 카드']],
+    sealed: [c => Boolean(c.card.seal), ['计分灯印牌', 'scoring Lantern Seal cards', '灯印付きの得点札', '득점하는 등불 인장 카드']],
+    firstSealed: [c => c.card === c.scoringCards.find(card => card.seal), ['首张计分灯印牌', 'your first scoring Lantern Seal card', '最初の灯印付き得点札', '첫 등불 인장 득점 카드']],
+    enchanted: [c => enchanted(c.card), ['附魔计分牌', 'enchanted scoring cards', '強化済みの得点札', '강화된 득점 카드']],
+    finished: [c => Boolean(c.card.finish), ['工艺计分牌', 'scoring cards with a Finish', '仕上げ付きの得点札', '마감된 득점 카드']],
+    relayCoat: [c => c.card.finish === 'relay-coat', ['火漆面计分牌', 'scoring Wax Coat cards', '封蝋仕上げの得点札', '밀랍 마감 득점 카드']],
+    brake: [c => copperBrake(c.card), ['铜亮面计分牌', 'scoring Copper Finish cards', '銅光沢仕上げの得点札', '구리 광택 마감 득점 카드']],
+    plain: [c => !enchanted(c.card), ['无附魔的计分牌', 'unenchanted scoring cards', '未強化の得点札', '강화되지 않은 득점 카드']],
+    matching: [c => c.scoringCards.some(card => card !== c.card && card.rank === c.card.rank),
+      ['有同点数搭档的计分牌', 'scoring cards that share a rank', '同じランクが複数ある得点札', '같은 숫자가 여러 장인 득점 카드']],
+    grouped: [scoredCardTraits.scoreGroupOfThree[0], ['三张以上同点数的计分牌', 'scoring cards in groups of at least three', '同ランクが3枚以上の得点札', '같은 숫자가 세 장 이상인 득점 카드']],
+    highest: [c => c.card === c.scoringCards.reduce((best, card) => card.rank > best.rank ? card : best),
+      ['首张最高点数计分牌', 'the first highest-ranking scoring card', '最高ランクの先頭の得点札', '가장 높은 숫자의 첫 득점 카드']],
+    lowest: [c => c.card === c.scoringCards.reduce((best, card) => card.rank < best.rank ? card : best),
+      ['首张最低点数计分牌', 'the first lowest-ranking scoring card', '最低ランクの先頭の得点札', '가장 낮은 숫자의 첫 득점 카드']],
+  };
+
+  const crewMetrics = {
+    scored: playedAmounts.eachScoring,
+    sealed: playedAmounts.eachSealed,
+    enchanted: playedAmounts.eachEnhanced,
+    finish: playedAmounts.eachFinish,
+    replay: playedAmounts.eachReplay,
+    level: playedAmounts.eachPlanet,
+    luck: [c => c.luckHits, '每次已命中', 'per earlier hit', '先に当たった回数ごと', '앞선 적중 한 번당'],
+  };
+
+  function crewCondition(trigger) {
+    const rule = crewConditions[trigger] || playedConditions[trigger];
+    if (rule) return rule;
+    const [test, ...text] = conditions[trigger];
+    return [c => test(c, analyze(c.scoringCards)), ...text];
+  }
+
+  function crewDescription(heading, card, cardText, metric, lane, value, chance) {
+    let detail = metric;
+    if (card) {
+      const [zh, en, ja, ko] = cardText;
+      if (lane === 'replay') detail = card === 'any'
+        ? ['所有计分牌各复打一次。', 'Replay every scoring card once.', 'すべての得点札を1回追い計算。', '모든 득점 카드를 한 번 더 득점합니다.']
+        : [`${zh}各复打一次。`, `Replay ${en} once.`, `${ja}を1回追い計算。`, `${ko}를 한 번 더 득점합니다.`];
+      else detail = card === 'any' ? cardText
+        : [`${zh}每次计分`, `Per scoring pass for ${en}`, `${ja}が得点するたび`, `${ko}가 득점할 때마다`];
+    }
+    const lines = lane === 'replay' ? detail : conditionalReward(detail || heading || conditions.any.slice(1), lane, value, chance);
+    if (!detail || !heading) return lines;
+    return lines.map((sentence, index) => `${heading[index].replace(/、$/, '')}${['，', ', ', '、', ' '][index]}${index === 1 ? sentence[0].toLowerCase() + sentence.slice(1) : sentence}`);
+  }
+
+  function createCrewRabbit(previous, rule) {
+    const [id, crewRole, trigger, lane, power, options = {}] = rule;
+    const { inherit, card, each, chance, growth, growthEach, limit, sealReplayPriority, seek, special,
+      family = previous.family, price = previous.price } = options;
+    if (inherit) return Object.freeze({ ...previous, crewRole });
+    const [test, ...heading] = crewCondition(trigger);
+    const [cardTest, cardText] = card ? crewFilters[card] : [];
+    const [measure, ...metricText] = each ? crewMetrics[each] : [];
+    const [growthCap, growthStep, growthTrigger] = growth || [];
+    const [growTest, ...growHeading] = growth ? crewCondition(growthTrigger || trigger) : [];
+    const text = special ? mechanics[special].text : seek ? descriptions(trigger, lane, power, null, seek, false)
+      : crewDescription(trigger === 'any' ? null : heading, card, cardText, each ? metricText : null, lane, power, chance);
+    if (limit) {
+      const [zh, en, ja, ko] = formats[lane](power * limit);
+      const limits = [`本手最高${zh}。`, ` Max ${en} per hand.`, `この手は最大${ja}。`, ` 이번 패에서는 최대 ${ko}.`];
+      limits.forEach((sentence, index) => { text[index] += sentence; });
+    }
+    if (growth) {
+      const peak = power + growthCap * growthStep;
+      const [zh, en, ja, ko] = formats[lane](peak);
+      const [throughZh, throughEn, throughJa, throughKo] = growthEach ? crewMetrics[growthEach].slice(1) : [];
+      const [causeZh, causeEn, causeJa, causeKo] = growthTrigger && growthTrigger !== trigger ? growHeading.map(term => term.replace(/、$/, '')) : [];
+      const detail = [
+        `${causeZh ? `${causeZh}时，` : ''}${throughZh || '结算后'}成长 +${growthStep}，最高${zh}。`,
+        `${causeEn ? `${causeEn}, grow` : 'After scoring, grow'} by ${growthStep}${throughEn ? ` ${throughEn}` : ''}. Max ${en}.`,
+        `${causeJa ? `${causeJa}、` : '精算後、'}${throughJa || ''}成長 +${growthStep}。最大${ja}。`,
+        `${causeKo ? `${causeKo} ` : '정산 후 '}${throughKo ? `${throughKo} ` : ''}성장 +${growthStep}. 최대 ${ko}.`,
+      ];
+      detail.forEach((sentence, index) => { text[index] += `${index === 1 || index === 3 ? ' ' : ''}${sentence}`; });
+    }
+    textTable.push(text);
+    const { name, art, signature, packStockVersion, comparisonVersion } = previous;
+    const count = measure ? context => Math.min(measure(context), limit ?? Infinity) : () => 1;
+    const entry = {
+      id, crewRole, family, price, trigger, lane, power, name, art, signature, packStockVersion, comparisonVersion,
+      description: text[0], cardFilter: card, crewMetric: each || growthEach,
+      sourceCode: `${JSON.stringify(rule, null, 2)}\n\n${[test, cardTest, measure, growTest, growthEach && crewMetrics[growthEach][0]].filter(Boolean).map(String).join('\n\n')}`,
+      crewTest: context => test(context) && (!card || context.scoringCards.some(candidate => cardTest({ ...context, card: candidate }))),
+      points: context => !card && !seek && !special && test(context) ? (power + (context.growth || 0) * (growthStep || 0)) * count(context) : 0,
+      ...(chance && { chance }), ...(sealReplayPriority && { sealReplayPriority }),
+    };
+    if (special) entry.special = special;
+    if (cardSeekRules[seek]) entry.seekCard = cardSeekRules[seek][0];
+    else if (seek) entry.seek = kept => seekRules[seek][0](rankCounts(kept));
+    if (card) entry[lane === 'replay' ? 'repeatCard' : 'onScore'] = context => test(context) && cardTest(context) ? power : 0;
+    if (growth) {
+      const countGrowth = growthEach && crewMetrics[growthEach][0];
+      Object.assign(entry, { growthCap, growthStep, grow: context => growTest(context) ? (countGrowth ? countGrowth(context) : 1) : 0 });
+    }
+    return Object.freeze(entry);
+  }
+
+  const playedBalanceV6 = withPlayedOverrides({}, playedBalance.rules);
+  const playedBalanceV7 = withPlayedOverrides(playedBalanceV6, playedBalance.overrides);
+  const playedBalanceV8 = withPlayedOverrides(playedBalanceV7, playedBalance.groupRules ?? []);
+  const playedBalanceV9 = withPlayedOverrides(playedBalanceV8, playedBalance.strategyRules ?? []);
+  const playedBalanceV10 = withPlayedOverrides(playedBalanceV9, playedBalance.varietyRules ?? []);
+  const recruits = Object.fromEntries(crewRebuild.newCards.map(([id, name, en, ja, ko, family, price, art]) => {
+    textTable.push([name, en, ja, ko]);
+    return [id, { family, price, name, art, comparisonVersion: 11, packStockVersion: 10 }];
+  }));
+  const byId = Object.freeze({ ...playedBalanceV10, ...Object.fromEntries(crewRebuild.rules.map(rule => {
+    const [id] = rule;
+    return [id, createCrewRabbit(playedBalanceV10[id] || recruits[id], rule)];
+  })) });
+  const list = Object.freeze(Object.values(byId));
   const previousBalance = Object.freeze(Object.fromEntries(roster.filter(([id]) => Object.hasOwn(previousEffects, id))
-    .map(row => [row[0], createRabbit([...row.slice(0, 7), ...previousEffects[row[0]]])])));
-  const api = Object.freeze({ list, byId, previousBalance, families: Object.freeze(Object.values(groupIndex)), matches });
+    .map(row => [row[0], createArchivedRabbit([...row.slice(0, 7), ...previousEffects[row[0]]])])));
+  const api = Object.freeze({ list, byId, previousBalance, prePlayedBalance, playedBalanceV6, playedBalanceV7, playedBalanceV8, playedBalanceV9, playedBalanceV10,
+    families: Object.freeze(Object.values(groupIndex)), matches });
   root.BurrowRabbits = api;
   (root.BurrowMessageTables ??= []).push(textTable);
   if (typeof module === 'object' && module.exports) module.exports = api;

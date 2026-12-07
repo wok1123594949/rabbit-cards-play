@@ -86,7 +86,23 @@
     return sheet;
   }
 
-  globalThis.BurrowJourneyRecords = Object.freeze({ get, observe, render });
+  function highlights(game, state) {
+    const hand = state.settlements.reduce((best, entry) => !best || entry.score > best.score ? entry : best, null);
+    const snapshot = hand?.comparison;
+    const partners = [];
+    if (snapshot?.companions?.length && game.compare(snapshot)?.score === hand.score) {
+      for (const id of snapshot.companions) {
+        const companions = snapshot.companions.filter(member => member !== id);
+        const without = game.compare(snapshot, { companions });
+        if (without && without.score < hand.score) partners.push({ id, points: hand.score - without.score });
+      }
+      partners.sort((first, second) => second.points - first.points);
+    }
+    const shortfall = state.phase === 'lost' ? Math.max(0, state.stage.target - state.score) : 0;
+    return { hand, partners: partners.slice(0, 2), shortfall };
+  }
+
+  globalThis.BurrowJourneyRecords = Object.freeze({ get, observe, render, highlights });
 })();
 
 globalThis.BurrowMessageTables ??= [];

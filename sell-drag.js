@@ -2,6 +2,7 @@
   'use strict';
 
   const cardSelector = '[data-sell-kind][data-sell-id][data-sell-slot]';
+  const dropTargets = globalThis.BurrowDropTargets;
 
   function create({ surface, zone, title, name, refund, status, quote, sell, onOpen, onReorder, showUse, use }) {
     let pointer = null;
@@ -17,6 +18,13 @@
     function hideZone() {
       zone.hidden = true;
       zone.removeAttribute('data-ready');
+      dropTargets.reset(zone);
+    }
+
+    function markSaleTarget(ready) {
+      if (zone.hasAttribute('data-ready') === ready) return;
+      zone.toggleAttribute('data-ready', ready);
+      title.textContent = ready ? '松手出售' : '拖到这里出售';
     }
 
     function announce(message) {
@@ -66,10 +74,10 @@
       let ghostBox;
       if (event && available(source)) {
         const { clientX: x, clientY: y } = event;
-        saleDrop = action.canSell !== false && containsPoint(zone, x, y);
-        if (!saleDrop) {
-          if (insideCrew(current, x, y)) index = reorder.preview(x, y);
-          else useTarget = useTargetAt(current, x, y);
+        if (insideCrew(current, x, y)) index = reorder.preview(x, y);
+        else {
+          useTarget = useTargetAt(current, x, y);
+          saleDrop = !useTarget && action.canSell !== false && dropTargets.hit(zone, x, y);
         }
         if (Number.isInteger(index) && index !== current.from) {
           positionGhost(current, x, y);
@@ -202,25 +210,25 @@
           return;
         }
         current.useDrop = useDrop;
+        if (action.canSell !== false) {
+          showZone(action);
+          if (useDrop?.zone) dropTargets.place([zone, useDrop.zone], source);
+          else dropTargets.place([zone], source, { side: Boolean(useDrop) });
+        }
         announce('');
       }
       if (event.cancelable) event.preventDefault();
       const { clientX: x, clientY: y } = event;
       positionGhost(current, x, y);
       if (insideCrew(current, x, y)) {
-        if (!zone.hidden) hideZone();
+        markSaleTarget(false);
         markUseTarget(current, null);
         current.reorder.preview(x, y);
         return;
       }
-      let saleReady = false;
-      if (action.canSell !== false) {
-        if (zone.hidden) showZone(action);
-        saleReady = containsPoint(zone, x, y);
-        zone.toggleAttribute('data-ready', saleReady);
-        title.textContent = saleReady ? '松手出售' : '拖到这里出售';
-      }
-      markUseTarget(current, saleReady ? null : useTargetAt(current, x, y));
+      const useTarget = useTargetAt(current, x, y);
+      if (action.canSell !== false) markSaleTarget(!useTarget && dropTargets.hit(zone, x, y));
+      markUseTarget(current, useTarget);
     }, { passive: false });
 
     window.addEventListener('pointerup', event => {

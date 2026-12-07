@@ -1,9 +1,35 @@
 globalThis.BurrowMessageTables ??= [];
 globalThis.BurrowMessageTables.push([
+  ['宽座通票', 'Roomy Coach Pass', 'ゆったり座席券', '여유 좌석 통행권'],
+  ['从下一站起，手牌上限 +1。', 'Hand size +1 from the next station.', '次の駅から手札上限 +1。', '다음 역부터 손패 한도 +1.'],
+  ['寄存凭证', 'Luggage Claim', '手荷物預り証', '수하물 보관증'],
+  ['本局卡袋容量 +1，可多存一张机务票或星历牌。', 'Pouch capacity +1 this run. Carry an extra Workshop Ticket or Star Chart.', 'このラン中は札袋の容量 +1。整備券か星暦札をもう1枚持てます。', '이번 진행에서 카드 주머니 한도 +1. 정비권 또는 별자리 카드를 한 장 더 보관합니다.'],
+  ['加架牌照', 'Stall Expansion Permit', '増設許可証', '진열대 확장 허가증'],
+  ['下次刷新及往后的夜市，多一个伙伴货位。', 'One extra companion offer after your next reroll and in future markets.', '次の入れ替え以降、夜市の仲間枠が1つ増えます。', '다음 새로고침부터 야시장 동료 진열 칸이 하나 늘어납니다.'],
+  ['雾巷赠票', 'Fog Lane Gift Ticket', '霧の小路の引換券', '안갯길 선물권'],
+  ['下次夜市送机务票包', 'Next market · Free Workshop Pack', '次の夜市で整備パック無料', '다음 야시장 · 무료 정비 팩'],
+  ['下次进入夜市时，可免费打开一包雾签匣。', 'Open one Fog Ticket Box for free at the next market.', '次の夜市で霧の整備箱を1つ無料で開けられます。', '다음 야시장에서 안개 정비함 하나를 무료로 열 수 있습니다.'],
+  ['同行调令', 'Crew Transfer Order', '仲間の配属指令', '동료 배치 명령서'],
+  ['夜市补充{0}伙伴', 'Next market · Extra {0} companion', '夜市で{0}の仲間を追加', '야시장 · {0} 동료 추가'],
+  ['下一次夜市额外出售一位{0}伙伴，刷新时保留。', 'The next market stocks one extra {0} companion who stays on rerolls.', '次の夜市に{0}の仲間が1人加わり、入れ替えても残ります。', '다음 야시장에 {0} 동료 한 명이 추가되며 새로고침해도 남습니다.'],
+  ['调令补货，刷新时保留。', 'Transfer stock stays through rerolls.', '配属された仲間は入れ替えても残ります。', '배치된 동료는 새로고침해도 남습니다.'],
+  ['跳站奖励，本包免费。', 'Skip reward. This pack is free.', '通過報酬でこのパックは無料です。', '정차 건너뛰기 보상으로 무료입니다.'],
+  ['免费开包', 'Open free', '無料で開封', '무료 개봉'],
+  ['免费', 'Free', '無料', '무료'],
+  ['三张机务票选一张，当场使用。', 'Choose one of three Workshop Tickets and use it now.', '整備券3枚から1枚選び、その場で使う。', '정비권 세 장 중 한 장을 골라 즉시 사용합니다.'],
+  ['三张星历选一张，立即升级牌型。优先出现近期常打的牌型。', 'Choose one of three Planets to level up a hand now. Recent favorites appear first.', '惑星カード3枚から1枚選び、役をすぐに強化する。最近よく出した役が優先される。', '행성 카드 세 장 중 하나를 선택해 족보를 즉시 강화합니다. 최근 자주 낸 족보가 우선 등장합니다.'],
+  ['三张机务票或星历选一张，当场使用。', 'Choose one of three Workshop Tickets or Planets and use it now.', '整備券と惑星カードの計3枚から1枚選び、その場で使う。', '정비권과 행성 카드 총 세 장 중 한 장을 골라 즉시 사용합니다.'],
+  ['拖动机务票，当场使用。', 'Drag a ticket to use it now.', '整備券をドラッグしてすぐに使う。', '정비권을 끌어 즉시 사용하세요.'],
+  ['拖动星历，立即升级牌型。', 'Drag a Planet to level up its hand now.', '惑星カードをドラッグして役をすぐに強化する。', '행성 카드를 끌어 족보를 즉시 강화하세요.'],
+  ['拖动机务票或星历，当场使用。', 'Drag a ticket or a Planet to use it now.', '整備券か惑星カードをドラッグしてすぐに使う。', '정비권이나 행성 카드를 끌어 즉시 사용하세요.'],
+  ['当前无法使用', 'Cannot use right now', '今は使用不可', '지금은 사용할 수 없음'],
   ['购买后余额', 'Gold after buying', '購入後の残高', '구매 후 잔액'],
   ['预计利息', 'Estimated interest', '見込み利息', '예상 이자'],
   ['可组成{0}', 'Completes {0}', '{0}が成立', '{0} 완성'],
   ['适合流派 · {0}', 'Fits build · {0}', '相性のよい構成 · {0}', '어울리는 빌드 · {0}'],
+  ['与{0}同一流派，补充不同的计分加成。', 'Shares a build with {0} and adds a different scoring bonus.', '{0}と同じ構成に向き、異なる得点効果を加える。', '{0}와 같은 빌드에 맞고 다른 점수 보너스를 더합니다.'],
+  ['打出带铜闸压纹的计分牌。', 'Play scoring cards with Brakeplate Etch.', '制輪の刻紋が付いた札を得点させる。', '제동판 각인이 있는 카드로 득점합니다.'],
+  ['用带火漆复打面的牌打出三条或四条。', 'Use Wax Echo cards to score Three or Four of a Kind.', '返し仕上げの札でスリーカードかフォーカードを作る。', '밀랍 되울림 카드로 트리플이나 포 카드를 완성합니다.'],
   ['搭配{0}，找到的牌计分时可额外成长。', 'Pair with {0} for extra growth when a found card scores.', '{0}と組むと、探した札が得点したときに追加で成長します。', '{0}와 함께 쓰면 찾아낸 카드가 점수를 낼 때 추가로 성장할 수 있습니다.'],
   ['搭配{0}找连号，按顺序打出顺子。', 'Find consecutive ranks with {0}, then play your Straight in order.', '{0}で連番を探し、ストレートを順番どおりに出します。', '{0}와 연속 숫자를 찾고, 스트레이트를 순서대로 냅니다.'],
   ['搭配{0}凑两对，相邻点数可触发翻倍。', 'Build Two Pair with {0}. Adjacent ranks can double the multiplier.', '{0}とツーペアを作り、ランクが隣り合えば倍率を倍にできます。', '{0}와 투페어를 만들고, 숫자가 이어지면 배수를 두 배로 높일 수 있습니다.'],
@@ -12,10 +38,33 @@ globalThis.BurrowMessageTables.push([
   ['用两张出对子，可联动{0}。', 'Play a Pair with two cards to work with {0}.', '2枚だけのワンペアなら{0}と連携できます。', '두 장만 내서 원 페어로 {0}와 연계할 수 있습니다.'],
   ['上一手{0}预演 · 换下{1}', 'Last hand: {0} · Replace {1}', '前の手で試算：{0} · {1}を交代', '직전 핸드 {0} 기준 · {1} 교체'],
   ['损失 {0} 次成长', 'Growth lost: {0}', '失う成長：{0}回', '잃는 성장 {0}회'],
+  ['试换 {0}', 'Try replacing {0}', '{0}と交代する場合', '{0} 교체 시험'],
+  ['上一手 {0}', 'Last hand · {0}', '前の手 · {0}', '직전 핸드 · {0}'],
+  ['目标 {0}', 'Target · {0}', '目標 · {0}', '목표 · {0}'],
+  ['可转三条构筑', 'Three of a Kind pivot', 'スリーカード構成への転向', '트리플 빌드로 전환'],
+  ['可换下拓本查验员。每张灯印只吃一位伙伴的复打。', 'Can replace the Rubbing Examiner. Only one companion replays each Seal card.', '拓本検査係と交代できます。灯印付きの札は1人の仲間だけが再得点させます。', '탁본 검사원을 교체할 수 있습니다. 인장 카드마다 동료 한 명만 다시 득점시킵니다.'],
+  ['本局成长 {0} / {1} · 累计 +{2}', 'Growth {0}/{1} · +{2} banked', '成長 {0}/{1} · 累計 +{2}', '성장 {0}/{1} · 누적 +{2}'],
+  ['拖动{0}上车。', 'Drag {0} to recruit a new companion.', '{0}をドラッグして仲間に。', '{0}을 끌어서 새 동료로 영입하세요.'],
+  ['{0}首次触发了。', '{0} triggered for the first time.', '{0}が初めて発動！', '{0}이 처음 발동했어요.'],
+  ['用复写票根复制 {0} 的点数，更容易凑三条。', 'Use Carbon Copy to make more {0}s for Three of a Kind.', '複写券で{0}を増やし、スリーカードを狙おう。', '복사권으로 {0} 카드를 늘려 트리플을 노려 보세요.'],
+  ['把复写票根先拖到 {0}，再拖到不同点数的牌，凑三条。', 'Drag Carbon Copy to rank {0}, then a different rank for a triple.', '複写券を{0}、次に別の数字へドラッグしてスリーカード。', '복사권을 {0}에 끈 뒤 다른 숫자에 끌어 트리플을 만드세요.'],
+  ['把{0}拖到常用牌上，加一枚灯印。', 'Drag {0} to a card you often play to seal it.', '{0}をよく出す札にドラッグして灯印を付けよう。', '{0}을 자주 내는 카드로 끌어 등불 인장을 찍으세요.'],
+  ['把{0}拖到未附魔的牌上。', 'Drag {0} onto an unenhanced card.', '{0}を未強化の札へドラッグ。', '{0}을 강화하지 않은 카드로 끌어 놓으세요.'],
+  ['消耗品', 'Supplies', '消費札', '소모품'],
+  ['混合包', 'Mix', 'ミックス', '혼합'],
+  ['卡袋已满，拖到卡袋格替换。', 'Pouch full. Drop on a slot to replace it.', 'ポーチが満杯。枠にドロップして入れ替え。', '카드 주머니가 가득 찼습니다. 칸에 놓아 교체하세요.'],
+  ['替换卡袋格 · {0}', 'Replace a pouch slot · {0}', 'ポーチの枠を入れ替え · {0}', '카드 주머니 칸 교체 · {0}'],
+  ['先拖到已附魔的牌上', 'First drop on an enhanced card', '先に強化済みの札へドロップ', '먼저 강화된 카드에 놓기'],
+  ['先拖到未附魔的牌上', 'First drop on an unenhanced card', '先に未強化の札へドロップ', '먼저 강화하지 않은 카드에 놓기'],
+  ['再拖到另一张未附魔牌上', 'Drop again on an unenhanced card', '次に別の未強化の札へドロップ', '이어서 다른 미강화 카드에 놓기'],
+  ['再拖到同点数的未附魔牌上', 'Drop again on the same rank, unenhanced', '次に同じランクの未強化札へドロップ', '이어서 같은 숫자의 미강화 카드에 놓기'],
+  ['再拖到不同点数的未附魔牌上', 'Drop again on a different rank, unenhanced', '次に別ランクの未強化札へドロップ', '이어서 다른 숫자의 미강화 카드에 놓기'],
   ['检修', 'Workshop', '整備', '정비'],
   ['检修 {0}/{1}', 'Repair {0}/{1}', '整備 {0}/{1}', '정비 {0}/{1}'],
   ['检修进度 {0}/{1}', 'Repair progress {0}/{1}', '整備の進み具合 {0}/{1}', '정비 진행도 {0}/{1}'],
   ['检修进度 +1', 'Repair progress +1', '整備進行 +1', '정비 진행도 +1'],
+  ['一次换掉至少两张牌，检修进度 +1。', 'Redraw 2 or more cards at once for +1 repair.', '一度に2枚以上引き直すと整備進行 +1。', '한 번에 카드 2장 이상 교체하면 정비 +1.'],
+  ['免费选一张机务票。', 'Choose a free workshop ticket.', '無料で整備券を1枚選べます。', '무료 정비권을 한 장 고르세요.'],
   ['换掉恰好两张同点数牌，检修进度 +1。满格可免费领一张机务票。',
     'Redraw exactly two cards of the same rank for +1 repair progress. Fill the meter to claim a free workshop ticket.',
     '同じランクの札2枚だけを引き直すと整備進行 +1。満タンで整備券を1枚受け取れる。',
@@ -29,8 +78,68 @@ globalThis.BurrowMessageTables.push([
 ]);
 
 Object.assign(globalThis.BurrowTraditional.phrases, {
+  '宽座通票': '寬座通票',
+  '从下一站起，手牌上限 +1。': '從下一站起，手牌上限 +1。',
+  '寄存凭证': '寄存憑證',
+  '本局卡袋容量 +1，可多存一张机务票或星历牌。': '本局卡袋容量 +1，可多存一張機務票或星曆牌。',
+  '加架牌照': '加架牌照',
+  '下次刷新及往后的夜市，多一个伙伴货位。': '下次刷新及往後的夜市，多一個夥伴貨位。',
+  '雾巷赠票': '霧巷贈票',
+  '下次夜市送机务票包': '下次夜市送機務票包',
+  '下次进入夜市时，可免费打开一包雾签匣。': '下次進入夜市時，可免費打開一包霧籤匣。',
+  '同行调令': '同行調令',
+  '调令补货，刷新时保留。': '調令補貨，刷新時保留。',
+  '跳站奖励，本包免费。': '跳站獎勵，本包免費。',
+  '免费开包': '免費開包',
+  '免费': '免費',
   '购买后余额': '購買後餘額',
   '预计利息': '預計利息',
+  '可转三条构筑': '可轉三條構築',
+  '可换下拓本查验员。每张灯印只吃一位伙伴的复打。': '可換下拓本查驗員。每張燈印只吃一位夥伴的複打。',
+  '卡袋已满，拖到卡袋格替换。': '卡袋已滿，拖到卡袋格替換。',
+  '一次换掉至少两张牌，检修进度 +1。': '一次換掉至少兩張牌，檢修進度 +1。',
+  '免费选一张机务票。': '免費選一張機務票。',
+  '与{0}同一流派，补充不同的计分加成。': '與{0}同一流派，補充不同的計分加成。',
+  '打出带铜闸压纹的计分牌。': '打出帶銅閘壓紋的計分牌。',
+  '用带火漆复打面的牌打出三条或四条。': '用帶火漆複打面的牌打出三條或四條。',
 });
 
-Object.assign(globalThis.BurrowTraditional.chars, { '损': '損', '检': '檢', '换': '換', '领': '領' });
+for (const [name, traditional] of [
+  ['高牌', '高牌'], ['对子', '對子'], ['两对', '兩對'], ['三条与四条', '三條與四條'],
+  ['葫芦', '葫蘆'], ['五张计分', '五張計分'], ['同花', '同花'],
+]) {
+  Object.assign(globalThis.BurrowTraditional.phrases, {
+    [`夜市补充${name}伙伴`]: `夜市補充${traditional}夥伴`,
+    [`下一次夜市额外出售一位${name}伙伴，刷新时保留。`]: `下一次夜市額外出售一位${traditional}夥伴，刷新時保留。`,
+  });
+}
+
+Object.assign(globalThis.BurrowTraditional.chars, { '损': '損', '检': '檢', '换': '換', '领': '領', '试': '試' });
+
+for (const rank of ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']) {
+  Object.assign(globalThis.BurrowTraditional.phrases, {
+    [`用复写票根复制 ${rank} 的点数，更容易凑三条。`]: `用複寫票根複製 ${rank} 的點數，更容易湊三條。`,
+    [`把复写票根先拖到 ${rank}，再拖到不同点数的牌，凑三条。`]: `把複寫票根先拖到 ${rank}，再拖到不同點數的牌，湊三條。`,
+  });
+}
+
+const playingPackCopy = [
+  ['拖动候选牌，加入或替换。', '拖動候選牌，加入或替換。', 'Drag a card to add or replace.', '札をドラッグして追加か交換。', '카드를 끌어 추가하거나 교체하세요.'],
+  ['适合构筑', '適合構築', 'Fits deck', 'デッキ向け', '덱 추천'],
+  ['自带附魔', '自帶附魔', 'Enhanced', '強化済み', '강화됨'],
+  ['随机牌', '隨機牌', 'Random pick', 'ランダム', '무작위 카드'],
+  ['加入牌组', '加入牌組', 'Add to deck', 'デッキに追加', '덱에 추가'],
+  ['替换一张', '替換一張', 'Replace a card', '札を1枚交換', '카드 교체'],
+  ['加付 {0} 金币', '加付 {0} 金幣', 'Costs {0} extra gold', '追加で金貨{0}枚', '금화 {0}개 추가'],
+  ['替换一张 · {0} 金币', '替換一張 · {0} 金幣', 'Replace a card · {0} gold', '札を1枚交換 · 金貨{0}枚', '카드 교체 · 금화 {0}개'],
+  ['拖到要换下的牌上', '拖到要換下的牌上', 'Drop on the card to replace', '交換したい札にドロップ', '교체할 카드에 놓으세요'],
+  ['可替换的扑克牌', '可替換的撲克牌', 'Replaceable playing cards', '交換できる札', '교체할 수 있는 카드'],
+  ['牌组张数、点数和花色不变。', '牌組張數、點數和花色不變。', 'Deck size, ranks and suits stay the same.', 'デッキの枚数・ランク・スートは同じ。', '덱의 카드 수, 숫자, 무늬는 그대로입니다.'],
+  ['没有可替换的未附魔牌', '沒有可替換的未附魔牌', 'No plain card to replace', '交換できる未強化の札がない', '교체할 미강화 카드가 없습니다'],
+  ['金币不足以替换', '金幣不足以替換', 'Not enough gold to replace', '交換する金貨が足りない', '교체에 필요한 금화가 부족합니다'],
+  ['普通牌', '普通牌', 'Plain card', '通常の札', '일반 카드'],
+  ['返回候选牌', '返回候選牌', 'Back to choices', '候補に戻る', '후보로 돌아가기'],
+  ['{0}已替换{1}。', '{0}已替換{1}。', '{0} replaced {1}.', '{1}を{0}と交換した。', '{1}을(를) {0}(으)로 교체했습니다.'],
+];
+globalThis.BurrowMessageTables.push(playingPackCopy.map(([source, , ...translations]) => [source, ...translations]));
+Object.assign(globalThis.BurrowTraditional.phrases, Object.fromEntries(playingPackCopy.map(([source, traditional]) => [source, traditional])));

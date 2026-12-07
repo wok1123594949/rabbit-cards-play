@@ -35,16 +35,49 @@
     return `还差 ${remaining} 分，剩 ${state.handsLeft} 次出牌。可点「帮我选」。`;
   }
 
-  function market(state) {
-    return guidedStop(state) && state.phase === 'shop' && state.cleared.length === 1
-      ? '达标了。拖一张商品到购买区，或选下一站。' : '';
+  function recruitLesson(game, state) {
+    if (state.phase !== 'shop' || state.cleared.length !== 1 ||
+      state.offers.some(offer => offer.kind === 'companion' && offer.sold)) return null;
+    const offer = state.offers.find(item => item.kind === 'companion' && game.canBuy(state, item.id));
+    return offer ? { id: offer.id, text: `拖动${offer.name}上车。` } : null;
   }
 
-  function orderMechanics(game, state) {
-    const mechanics = (state.companions || []).map(id => game.COMPANIONS?.[id]?.mechanic);
-    return { ascending: mechanics.includes('ascending'), faceCloser: mechanics.includes('faceCloser'),
-      consecutiveOrder: mechanics.includes('consecutiveOrder'), orderedEndpoints: game.ruleFor(state).orderedEndpoints,
-      replay: state.hand.some(card => game.FINISHES?.[card.finish]?.lane === 'repeat') };
+  function scoredCompanion(trace, starting = []) {
+    for (const step of trace || []) {
+      if (step.status !== 'applied' || step.after === step.before) continue;
+      const match = /^COMPANIONS\.([^.]+)\.(?:points|repeatCard|onScore)$/.exec(step.source);
+      if (match && !starting.includes(match[1])) return match[1];
+    }
+    return null;
+  }
+
+  function workshopLesson(game, state, previousId) {
+    const pool = game.fortuneTargetCards(state);
+    const tickets = state.fortunes.map(game.fortuneCard).filter(card => card?.target === 'card' &&
+      (!previousId || card.id === previousId));
+    const ranks = new Map();
+    for (const card of pool) ranks.set(card.rank, (ranks.get(card.rank) || 0) + 1);
+    const playedPair = state.last?.hand.id === 'pair' ? state.last.scoringCards?.[0]?.rank : null;
+    const copy = tickets.find(card => card.effect.type === 'copy-rank');
+    if (copy) {
+      const sample = pool.find(card => (state.phase === 'shop' ? card.rank === playedPair : ranks.get(card.rank) === 2) &&
+        game.canSelectFortuneTarget(state, copy.id, card.id));
+      if (sample) {
+        const rank = game.rankLabel(sample.rank);
+        const text = state.phase === 'shop' ? `用复写票根复制 ${rank} 的点数，更容易凑三条。`
+          : `选中 ${rank} 和另一张不同点数的牌，把复写票根拖到使用区。`;
+        return { id: copy.id, text };
+      }
+    }
+    const seal = tickets.find(card => card.effect.type === 'seal' && pool.some(target =>
+      game.canSelectFortuneTarget(state, card.id, target.id)));
+    if (seal) return { id: seal.id, text: state.phase === 'shop' ? `把${seal.name}拖到常用牌上，加一枚灯印。`
+      : `选一张未附魔的手牌，把${seal.name}拖到使用区。` };
+    const enhancement = tickets.find(card => ['mark', 'finish'].includes(card.effect.type) && pool.some(target =>
+      game.canSelectFortuneTarget(state, card.id, target.id)));
+    if (enhancement) return { id: enhancement.id, text: state.phase === 'shop' ? `把${enhancement.name}拖到未附魔的牌上。`
+      : `选一张未附魔的手牌，把${enhancement.name}拖到使用区。` };
+    return null;
   }
 
   function fiveMatchingRanks(hand) {
@@ -57,27 +90,15 @@
     return false;
   }
 
-  function containsRunOfThree(cards) {
-    if (cards.length < 3) return false;
-    const ranks = new Set(cards.map(card => card.rank));
-    if (ranks.has(14)) ranks.add(1);
-    return [...ranks].some(rank => ranks.has(rank + 1) && ranks.has(rank + 2));
-  }
-
-  function bestOrder(game, state, preview, mechanics) {
-    const { cards, hand, scoringCards } = preview;
+  function bestOrder(game, state, preview, orderedEndpoints) {
+    const { cards, hand } = preview;
     let best = preview;
     function consider(candidate) {
       if (candidate.every((card, index) => card === cards[index])) return;
       const ordered = game.preview(state, candidate.map(card => card.id));
-      if (ordered.score > best.score) best = ordered;
+      if (ordered && !ordered.restriction && ordered.score > best.score) best = ordered;
     }
-    if (mechanics.replay && scoringCards.length === 3) {
-      for (const card of scoringCards) {
-        if (game.FINISHES?.[card.finish]?.lane === 'repeat') consider([card, ...cards.filter(other => other !== card)]);
-      }
-    }
-    if (mechanics.orderedEndpoints && cards.length >= 3) {
+    if (orderedEndpoints && cards.length >= 3) {
       for (const first of cards) {
         for (const last of cards) {
           if (game.SUITS[first.suit].red === game.SUITS[last.suit].red) continue;
@@ -89,41 +110,15 @@
       for (const kicker of cards.slice(0, -1)) {
         consider([...cards.filter(card => card !== kicker), kicker]);
       }
-      return best;
     }
-    if (mechanics.consecutiveOrder && (hand.id === 'straight' || hand.id === 'straightFlush')) {
-      const lowAce = cards.some(card => card.rank === 2);
-      const rank = card => lowAce && card.rank === 14 ? 1 : card.rank;
-      const sorted = cards.slice().sort((a, b) => rank(a) - rank(b));
-      consider(sorted);
-      consider(sorted.slice().reverse());
-    }
-    if (scoringCards.length < 2 || (!mechanics.ascending && !mechanics.faceCloser)) return best;
-    const ascending = mechanics.ascending && containsRunOfThree(cards);
-    const closer = mechanics.faceCloser && (hand.id === 'flush' || hand.id === 'straightFlush');
-    const last = scoringCards.at(-1);
-    if ((!ascending || scoringCards[0].rank < last.rank) &&
-        (!closer || (last.rank >= 11 && last.rank > scoringCards.at(-2).rank))) return best;
-
-    // Put a high card last and reserve distinct lower cards for the two endpoint rules.
-    const end = scoringCards.reduce((highest, card) => card.rank > highest.rank ? card : highest);
-    const lower = scoringCards.filter(card => card.rank < end.rank);
-    if (!lower.length) return best;
-    const start = ascending ? lower[0] : null;
-    const penultimate = closer && end.rank >= 11 ? lower.filter(card => card !== start).at(-1) : null;
-    if (!start && !penultimate) return best;
-    const arranged = [start, ...scoringCards.filter(card => card !== start && card !== end && card !== penultimate), penultimate, end].filter(Boolean);
-    const scoringIds = new Set(scoringCards.map(card => card.id));
-    let index = 0;
-    consider(cards.map(card => scoringIds.has(card.id) ? arranged[index++] : card));
     return best;
   }
 
   function suggest(game, state, hand = state?.hand) {
     if (state?.phase !== 'play' || !hand?.length) return null;
 
-    const mechanics = orderMechanics(game, state);
-    const checkOrder = Object.values(mechanics).some(Boolean) || fiveMatchingRanks(hand);
+    const { orderedEndpoints } = game.ruleFor(state);
+    const checkOrder = orderedEndpoints || fiveMatchingRanks(hand);
     let best = null;
     const ids = [];
 
@@ -131,8 +126,8 @@
       for (let index = start; index < hand.length; index++) {
         ids.push(hand[index].id);
         const preview = game.preview(state, ids);
-        if (preview) {
-          const ordered = checkOrder ? bestOrder(game, state, preview, mechanics) : preview;
+        if (preview && !preview.restriction) {
+          const ordered = checkOrder ? bestOrder(game, state, preview, orderedEndpoints) : preview;
           if (!best || ordered.score > best.score || (ordered.score === best.score && ids.length < best.ids.length)) {
             best = { ids: ordered.cards.map(card => card.id), score: ordered.score, reordered: ordered !== preview };
           }
@@ -153,26 +148,27 @@
 
   function context(game, state, preview) {
     if (state?.phase !== 'play') return '';
+    if (preview?.restriction) return '';
     if (guidedStop(state)) {
       const guidance = guidedContext(state, preview);
       if (guidance) return guidance;
     }
     if (state.handsLeft === 1) {
       if (preview && state.score + preview.score >= state.stage.target) return '这手可以达标。';
-      if (state.swapsLeft && state.draw.length) return '最后一次出牌，可以先换牌。';
+      if (state.swapsLeft && state.draw.length && !game.terminalRedrawProblem(state)) return '最后一次出牌，可以先换牌。';
       return '最后一次出牌。可以点「帮我选」。';
     }
-    const { cardCount } = game.ruleFor(state);
+    const { cardCount, orderedEndpoints } = game.ruleFor(state);
     if (cardCount !== null && preview?.cards.length !== cardCount) return `选 ${cardCount} 张牌，跟上钟声。`;
     if (preview) {
-      const ordered = bestOrder(game, state, preview, orderMechanics(game, state));
+      const ordered = bestOrder(game, state, preview, orderedEndpoints);
       if (ordered !== preview) return `调整出牌顺序可多得 ${ordered.score - preview.score} 分。拖动手牌可调整顺序。`;
     }
     if (state.plays === 0) return preview ? '看左边的预计得分，再点「出牌」。' : '点选 1 至 5 张牌。';
     return '';
   }
 
-  const api = { context, suggest, learnerPair, market };
+  const api = { context, suggest, learnerPair, recruitLesson, scoredCompanion, workshopLesson };
   root.BurrowTips = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(globalThis);

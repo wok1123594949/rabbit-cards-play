@@ -1,11 +1,12 @@
 .loadout {
   --crew-slots: 3;
+  --pouch-slots: 3;
   --loadout-slots: var(--crew-slots);
   --loadout-card-width: clamp(51px, 6.4vw, 68px);
   align-items: start;
   gap: 8px 12px;
 }
-.loadout:has(.fortune-group:not([hidden])) { --loadout-slots: calc(var(--crew-slots) + 3); }
+.loadout:has(.fortune-group:not([hidden])) { --loadout-slots: calc(var(--crew-slots) + var(--pouch-slots)); }
 
 .loadout .loadout-group:not([hidden]) {
   flex: 0 1 auto;
@@ -135,13 +136,6 @@
 
 .effect-tip strong { font-size: 15px; }
 .effect-tip span { font-size: 14px; line-height: 1.5; }
-.effect-tip :is(.companion-tip-family, .companion-tip-recommendation) {
-  display: block;
-  color: #b8dfa9;
-  font-size: .8rem;
-}
-.effect-tip .companion-tip-family { margin-bottom: 4px; }
-.effect-tip .companion-tip-recommendation { margin-top: 4px; }
 
 @media (min-width: 651px) and (max-width: 1350px) {
   .loadout { --loadout-card-width: clamp(39px, calc((100vw - 460px) / var(--loadout-slots)), 69px); }

@@ -298,6 +298,7 @@
 #blind-select-rule-note[hidden] { display: none; }
 #blind-select-rule-note > strong { color: #f4d597; font: 760 15px/1.2 var(--serif); }
 #modal #blind-select-rule-note .modal-text { margin: 0; color: #ede2c4; font-size: 13px; line-height: 1.3; }
+#modal #blind-select-rule-note .blind-select-impact { display: block; color: #f2cb92; }
 
 @media (orientation: landscape) and (max-height: 560px) {
   #modal[data-view="route"][data-blind-select] .modal-panel { padding-inline: 9px; }

@@ -274,6 +274,44 @@ button.card[data-suit][data-enhancement].selected:not(:disabled):hover {
   box-shadow: var(--enchantment-engraving, none);
   opacity: 1;
 }
+
+.card[data-enhancement=mark]:has(.card-enchantment-badge) {
+  --enchantment-plate: radial-gradient(ellipse at 50% 43%, #fff9e7 16%, var(--enchantment-stock) 83%);
+}
+.card[data-enhancement=finish]:has(.card-enchantment-badge) {
+  --enchantment-plate: linear-gradient(134deg, transparent 18%, #fff9edb8 36%, transparent 52% 72%, #fff9ed8c 84%, transparent 97%);
+}
+.card-enchantment-badge {
+  position: absolute;
+  z-index: 3;
+  inset: auto auto 7% 50%;
+  translate: -50% 0;
+  min-inline-size: 1.7em;
+  padding: .13em .36em;
+  border-radius: 3px;
+  background: var(--enchantment-edge);
+  color: #fff9e7;
+  outline: 1px solid var(--enchantment-light);
+  font: 800 clamp(8px, calc(var(--card-size) * .52), 15px)/1 var(--number-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.card[data-enhancement=finish] .card-enchantment-badge {
+  border-radius: 100px;
+  box-shadow: 0 1px 2px #3d221594;
+}
+.card[data-enhancement-style=fare] .card-enchantment-badge::after {
+  display: inline-block;
+  width: .44em;
+  height: .44em;
+  margin-inline-start: .18em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  vertical-align: .15em;
+  content: '';
+}
+
 .card.played[data-suit] {
   width: clamp(36px, 5.6vw, 78px);
   min-height: 48px;
@@ -288,12 +326,37 @@ button.card[data-suit][data-enhancement].selected:not(:disabled):hover {
 }
 
 .deck-view { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.deck-composition-caption { margin-bottom: 5px; }
+.deck-rank-counts {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: clamp(2px, .6vw, 6px);
+  margin: 5px 0 12px;
+}
+.deck-rank-count {
+  display: grid;
+  place-items: center;
+  gap: 1px;
+  padding: 3px 1px;
+  border: 1px solid #706b4c;
+  border-radius: 3px;
+  background: #1a3025;
+  color: #f6e5be;
+  font: 700 clamp(10px, 1.4vw, 14px)/1.05 var(--number-serif);
+  font-variant-numeric: tabular-nums;
+}
+.deck-rank-count small { color: #bfc5a3; font-size: .86em; }
+.deck-rank-count[data-empty] small { color: #9eaa90; }
 .deck-family { min-width: 0; }
 .deck-family-title {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
   margin-bottom: 5px;
   color: #bfc5a3;
   font: 750 14px var(--serif);
 }
+.deck-suit-count { font-size: .82em; font-variant-numeric: tabular-nums; }
 .deck-family:is([data-suit=hearts],[data-suit=diamonds]) .deck-family-title { color: #e8af9a; }
 .deck-row { display: grid; grid-template-columns: repeat(13,minmax(0,1fr)); gap: 5px; }
 .card.deck-cell[data-suit] {
@@ -316,6 +379,10 @@ button.card[data-suit][data-enhancement].selected:not(:disabled):hover {
   .card[data-suit] .court-plate { width: 61%; box-shadow: 0 0 0 1px #f7ecc5,0 0 0 2px #8d744d; }
   .card[data-suit] .court-plate::after { inset: 1px; border-color: #dfba7b62; }
   .deck-row { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
+}
+
+@media (max-width: 520px), (max-height: 350px) {
+  .card[data-suit]:has(.card-enchantment-badge) .card-corner.reverse { display: none; }
 }
 
 @container (max-width: 33px) {

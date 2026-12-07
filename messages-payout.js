@@ -11,6 +11,9 @@ globalThis.BurrowMessageTables.push([
   ['领金币 · 进夜市', 'Collect & visit market', '受け取って夜市へ', '받고 야시장으로'],
   ['领金币 · 查看车程', 'Collect & view journey', '受け取って旅程を見る', '받고 여정 보기'],
   ['查看车程记录', 'View journey summary', '旅程の記録を見る', '여정 기록 보기'],
+  ['本站还差 {0} 分', '{0} points short', '目標まであと{0}点', '목표까지 {0}점 부족'],
+  ['本手计分牌', 'Scoring cards for this hand', 'このハンドの得点札', '이번 핸드의 득점 카드'],
+  ['移除伙伴后，本手少得', 'Points lost without each companion', '仲間を外した場合の減点', '동료를 뺐을 때 줄어드는 점수'],
 ]);
 
 globalThis.BurrowTraditional ??= {};
@@ -27,4 +30,6 @@ Object.assign(globalThis.BurrowTraditional.phrases, {
   '领金币 · 进夜市': '領金幣 · 進夜市',
   '领金币 · 查看车程': '領金幣 · 查看車程',
   '查看车程记录': '查看車程記錄',
+  '本手计分牌': '本手計分牌',
+  '移除伙伴后，本手少得': '移除夥伴後，本手少得',
 });

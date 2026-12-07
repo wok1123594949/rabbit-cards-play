@@ -260,23 +260,6 @@
   overflow-wrap: anywhere;
 }
 
-.play-area:has(#market-host:not([hidden]) .market-pack[data-pack-replacement]) #fortune-slots .fortune-slot[data-oracle] {
-  outline: 1px dashed #d5b477;
-  outline-offset: -2px;
-}
-
-.play-area:has(#market-host:not([hidden]) .market-pack[data-pack-replacement]) #fortune-slots .fortune-slot[data-oracle]:focus-visible {
-  outline: 2px solid #ffdf98;
-}
-
-#fortune-slots[data-pack-drop-active] .fortune-slot[data-oracle] { transform: none; }
-
-.play-area:has(#market-host:not([hidden]) .market-pack[data-pack-replacement]) #fortune-slots[data-pack-drop-active] .fortune-slot[data-drop-ready] {
-  outline: 2px solid #ffe89c;
-  outline-offset: 0;
-  box-shadow: 0 0 0 2px #d9a75291, 0 0 11px #f5be6477;
-}
-
 .purchase-zone {
   position: fixed;
   z-index: 55;

@@ -75,3 +75,26 @@
 .prop-card-face[data-prop-kind=fortune] .prop-card-art {
   object-fit: contain;
 }
+
+.prop-card-face[data-ticket-suit] { --suit-stamp: #233743; }
+.prop-card-face[data-ticket-suit=hearts] { --suit-stamp: #9e3148; }
+.prop-card-face[data-ticket-suit=clubs] { --suit-stamp: #315b4c; }
+.prop-card-face[data-ticket-suit=diamonds] { --suit-stamp: #9b4927; }
+
+.prop-suit-stamp {
+  position: absolute;
+  inset: auto 7% 6% auto;
+  width: 38%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: #fff5d8;
+  color: var(--suit-stamp);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(.62rem, 1.5vw, 1.25rem);
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 1px 3px #1a1b1a85;
+}

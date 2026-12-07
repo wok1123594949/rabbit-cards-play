@@ -8,17 +8,17 @@
   const stepTypes = {
     item: '道具使用', fortune: '消耗牌', base: '牌型', study: '牌谱', card: '牌点', cardSkipped: '牌点', cardReplay: '复打', companion: '伙伴',
     companionFactor: '伙伴倍率', companionFinal: '伙伴结算分', companionCoins: '伙伴金币',
-    companionGrowth: '伙伴成长', companionRedraw: '伙伴找牌', companionUtility: '伙伴支援',
+    companionGrowth: '伙伴成长', companionLuck: '概率判定', companionRedraw: '伙伴找牌', companionUtility: '伙伴支援',
     wax: '消耗道具', seal: '灯印', stage: '站台效果', bell: '钟声', multiply: '倍率',
     skipReward: '车票奖励', skipBonus: '车票奖励',
     light: '点灯', charge: '余火', stageTotal: '总分',
     relicBase: '护符底分', relicFactor: '护符倍率', relicFinal: '护符结算分',
-    planetBase: '星历底分', planetFactor: '星历倍率', markBase: '牌纹底分', markCoins: '牌纹金币',
-    finishBase: '工艺底分', finishFactor: '工艺倍率', finishHeldFactor: '留手倍率', finishFinal: '工艺结算分', scoreFloor: '得分下限',
+    planetBase: '星历底分', planetFactor: '星历倍率', markBase: '牌纹底分', markFactor: '牌纹倍率', markCoins: '牌纹金币',
+    finishTimes: '工艺倍率', scoreFloor: '得分下限',
     setBase: '套装底分', setFactor: '套装倍率', setTimes: '套装倍率', setFinal: '套装结算分', setCoins: '套装金币',
   };
-  const sourceFiles = new Set(['engine.js', 'rabbits.js', 'rabbits-roster.js', 'expansion.js', 'synergy.js']);
-  const comparisonKinds = new Set(['companion', 'companionFactor', 'companionFinal', 'companionCoins', 'companionGrowth', 'companionUtility',
+  const sourceFiles = new Set(['engine.js', 'rabbits.js', 'rabbits-roster.js', 'played-balance.js', 'crew-rebuild.js', 'expansion.js', 'synergy.js']);
+  const comparisonKinds = new Set(['companion', 'companionFactor', 'companionFinal', 'companionCoins', 'companionGrowth', 'companionUtility', 'cardReplay',
     'setBase', 'setFactor', 'setTimes', 'setFinal', 'setCoins']);
 
   function make(tag, className, content) {
@@ -73,10 +73,19 @@
 
   function stepStatus(step, projected) {
     if (step.kind === 'cardSkipped') return '不计分';
+    if (step.kind === 'companionLuck') {
+      return step.status === 'pending' ? '待判定' : step.status === 'applied' ? '命中' : '未命中';
+    }
     if (projected && step.kind !== 'item' && step.kind !== 'skipReward' && step.status !== 'pending') {
       return step.status === 'applied' ? '预计触发' : '预计跳过';
     }
     return statuses[step.status] || step.status;
+  }
+
+  function scoringCardName(game, cards, step) {
+    if (!step.cardId || !step.source.startsWith('COMPANIONS.')) return '';
+    const card = cards.find(item => item.id === step.cardId);
+    return card ? `${game.SUITS[card.suit].label} ${game.rankLabel(card.rank)}` : '';
   }
 
   function stepDetail(game, step, index, sourceOpen, entry) {
@@ -86,23 +95,27 @@
       make('span', `step-state ${step.status}`, stepStatus(step, entry.projected)));
     panel.append(line, make('h3', '', step.label));
     if (step.detail) panel.append(i18n.effect(make('p', 'step-description'), step.detail));
+    const cardName = scoringCardName(game, entry.cards, step);
+    if (cardName) panel.append(make('p', 'trace-caption', `触发牌 ${cardName}`));
     const trigger = game.COMPANIONS[step.triggeredBy];
     if (trigger) panel.append(make('p', 'trace-caption', `来自左侧伙伴 ${trigger.name} 的接力`));
-    const meter = make('div', 'step-meter');
-    const before = make('span', 'meter-value');
-    const after = make('span', 'meter-value');
-    before.append(make('small', '', '变化前'), make('strong', '', value(step.before, step.unit)));
-    after.append(make('small', '', '变化后'), make('strong', '', value(step.after, step.unit)));
-    const arrow = make('span', 'meter-arrow', '→');
-    arrow.setAttribute('aria-hidden', 'true');
-    meter.append(before, arrow, after);
-    if (typeof step.after === 'number' && typeof step.before === 'number' && step.before !== step.after) {
-      const delta = step.after - step.before;
-      const change = step.operation === 'multiply' ? `×${number.format(step.after / step.before)}`
-        : `${delta > 0 ? '+' : '−'}${value(Math.abs(delta), step.unit)}`;
-      meter.append(make('span', 'meter-delta', change));
+    if (step.kind !== 'companionLuck') {
+      const meter = make('div', 'step-meter');
+      const before = make('span', 'meter-value');
+      const after = make('span', 'meter-value');
+      before.append(make('small', '', '变化前'), make('strong', '', value(step.before, step.unit)));
+      after.append(make('small', '', '变化后'), make('strong', '', value(step.after, step.unit)));
+      const arrow = make('span', 'meter-arrow', '→');
+      arrow.setAttribute('aria-hidden', 'true');
+      meter.append(before, arrow, after);
+      if (typeof step.after === 'number' && typeof step.before === 'number' && step.before !== step.after) {
+        const delta = step.after - step.before;
+        const change = step.operation === 'multiply' ? `×${number.format(step.after / step.before)}`
+          : `${delta > 0 ? '+' : '−'}${value(Math.abs(delta), step.unit)}`;
+        meter.append(make('span', 'meter-delta', change));
+      }
+      panel.append(meter);
     }
-    panel.append(meter);
     const hasRules = !entry.play || entry.comparison || !/^(?:COMPANIONS|PLANETS|SETS)\./.test(step.source);
     if (hasRules) panel.append(sourcePanel(game, step.source, sourceOpen, entry.comparison?.version));
     return panel;
@@ -159,22 +172,34 @@
         stat.append(make('span', '', label), make('strong', '', `${formatted} ${suffix}`));
         scores.append(stat);
       }
-      const adjusted = new Map(compared.trace.filter(step => comparisonKinds.has(step.kind)).map(step => [step.source, step]));
-      const changes = make('ul', 'build-changes');
-      for (const original of baseline.trace.filter(step => comparisonKinds.has(step.kind))) {
-        const step = adjusted.get(original.source);
-        let before = original.after - original.before;
-        let after = step ? step.after - step.before : 0;
-        let formatChange = amount => value(amount, original.unit);
-        if (original.operation === 'multiply') {
-          before = original.after / original.before;
-          after = step ? step.after / step.before : 1;
-          formatChange = amount => amount === 1 ? '—' : `×${number.format(amount)}`;
+      function totals(trace) {
+        const contributions = new Map();
+        for (const step of trace) {
+          if (!comparisonKinds.has(step.kind)) continue;
+          const key = `${step.kind}:${step.source}:${step.cardId || ''}`;
+          const multiply = step.operation === 'multiply';
+          const previous = contributions.get(key)?.amount ?? (multiply ? 1 : 0);
+          const amount = multiply ? previous * (step.after / step.before) : previous + step.after - step.before;
+          contributions.set(key, { step, amount });
         }
+        return contributions;
+      }
+      const original = totals(baseline.trace);
+      const adjusted = totals(compared.trace);
+      const changes = make('ul', 'build-changes');
+      for (const key of new Set([...original.keys(), ...adjusted.keys()])) {
+        const { step } = original.get(key) || adjusted.get(key);
+        const multiply = step.operation === 'multiply';
+        const fallback = multiply ? 1 : 0;
+        const before = original.get(key)?.amount ?? fallback;
+        const after = adjusted.get(key)?.amount ?? fallback;
         if (before === after) continue;
+        const formatChange = multiply ? amount => amount === 1 ? '—' : `×${number.format(amount)}`
+          : amount => value(amount, step.unit);
         const row = make('li', '');
-        row.dataset.stepKind = original.kind;
-        row.append(make('strong', '', original.label),
+        row.dataset.stepKind = step.kind;
+        const cardName = scoringCardName(game, snapshot.cards, step);
+        row.append(make('strong', '', cardName ? `${step.label} · ${cardName}` : step.label),
           make('span', '', `${formatChange(before)} → ${formatChange(after)}`));
         changes.append(row);
       }
@@ -188,7 +213,7 @@
     }
   }
 
-  function settlement(container, { game, state, projected, comparison }) {
+  function settlement(container, { game, state, projected, comparison, play }) {
     const entries = [];
     if (projected) entries.push({
       key: 'preview', label: '当前选牌 · 预演', score: projected.score,
@@ -210,6 +235,7 @@
     const field = make('label', 'trace-field');
     const picker = make('select', 'utility trace-picker');
     for (const entry of entries) picker.append(option(entry.key, entry.label));
+    if (entries.some(entry => entry.key === String(play))) picker.value = String(play);
     field.append(make('span', 'trace-caption', '选择一手'), picker);
     const contents = make('div', 'trace-contents');
     container.append(field, contents);
@@ -231,7 +257,8 @@
       for (const card of entry.cards) {
         const suit = game.SUITS[card.suit];
         const rank = game.rankLabel(card.rank);
-        const decoration = [card.seal ? { name: '灯印', symbol: '✦' } : null, game.MARKS?.[card.mark], game.FINISHES?.[card.finish]].filter(Boolean);
+        const decoration = [card.seal ? { name: '灯印', symbol: '✦' } : null,
+          game.MARKS[card.mark], game.FINISHES[card.finish]].filter(Boolean);
         const chip = make('span', `trace-card${suit.red ? ' red' : ''}`, `${rank}${suit.symbol}${decoration.map(effect => effect.symbol).join('')}`);
         const label = [`${suit.label} ${rank}`, ...decoration.map(effect => effect.name)].join('，');
         const excluded = !scoring.has(card.id);
@@ -335,41 +362,41 @@
     }
   }
 
-  function catalog(container, { game }) {
+  function catalog(container, { game, state }) {
     const rabbits = globalThis.BurrowRabbits;
     const propCards = globalThis.BurrowPropCards;
-    const lane = { base: '底分', factor: '倍率', final: '结算分', coins: '金币' };
-    const fortune = { mark: '牌纹', finish: '工艺', coins: '金币', swap: '换牌', study: '牌谱' };
+    const lane = { base: '底分', factor: '倍率', times: '倍率', repeat: '复打', final: '结算分', coins: '金币' };
+    const enchantmentTag = item => item.lane === 'repeat' ? lane.repeat : `${lane[item.lane]} ${item.badge}`;
+    const fortune = { mark: '牌纹', finish: '工艺', coins: '金币', swap: '换牌', study: '牌谱', 'suit-set': '改花色' };
     const handNames = Object.fromEntries(game.HANDS.map(hand => [hand.id, hand.name]));
     const categories = [
       {
-        id: 'companions', kind: 'companion', label: '兔兔伙伴',
-        source: item => `COMPANIONS.${item.id}.${item.special ? 'special' : item.seekCard ? 'seekCard' : item.seek ? 'seek' : 'points'}`,
+        id: 'companions', kind: 'companion', label: '伙伴',
+        source: item => {
+          const member = ['chance', 'repeatCard', 'onScore', 'grow', 'special', 'seekCard', 'seek'].find(key => item[key]);
+          return `COMPANIONS.${item.id}.${member || 'points'}`;
+        },
         entries: Object.values(game.COMPANIONS), families: rabbits.families,
         price: item => item.price ?? 7, tag: (_, familyName) => familyName,
       },
       {
-        id: 'sets', kind: 'set', label: '套装', source: item => item.tiers.map(tier => `SETS.${item.id}.tier${tier.pieces}`),
-        entries: Object.values(game.SETS ?? {}), families: [], tag: () => '',
-      },
-      {
         id: 'fortunes', kind: 'fortune', label: '机务票', source: item => `useFortune.${item.id}`,
-        entries: Object.values(game.FORTUNES ?? {}), families: [], price: item => item.price, tag: item => fortune[item.effect.type],
+        entries: Object.values(game.FORTUNES ?? {}).filter(item => !item.legacy), families: [], price: item => item.price, tag: item => fortune[item.effect.type],
       },
       {
-        id: 'planets', kind: 'planet', label: '星历牌', source: item => [`PLANETS.${item.id}.base`, `PLANETS.${item.id}.factor`],
-        entries: Object.values(game.PLANETS ?? {}), families: [], price: item => item.price, tag: item => handNames[item.effect.value],
+        id: 'planets', kind: 'planet', label: '星历', source: item => [`PLANETS.${item.id}.base`, `PLANETS.${item.id}.factor`],
+        entries: Object.values(game.PLANETS ?? {}).filter(item => game.handDiscovered(state, item.effect.value)),
+        families: [], price: item => item.price, tag: item => handNames[item.effect.value],
       },
       {
         id: 'marks', kind: 'mark', label: '牌纹', source: item => `MARKS.${item.id}.amount`,
-        entries: Object.values(game.MARKS ?? {}), families: [], tag: item => lane[item.lane],
+        entries: Object.values(game.MARKS ?? {}), families: [], tag: enchantmentTag,
       },
       {
         id: 'finishes', kind: 'finish', label: '工艺', source: item => `FINISHES.${item.id}.amount`,
-        entries: Object.values(game.FINISHES ?? {}), families: [], tag: item => lane[item.lane],
+        entries: Object.values(game.FINISHES ?? {}), families: [], tag: enchantmentTag,
       },
     ].filter(category => category.entries.length);
-    const byKind = new Map(categories.map(category => [category.kind, category]));
     let active = categories[0];
     let page = 0;
     const pageSize = 10;
@@ -377,6 +404,7 @@
     tabs.setAttribute('aria-label', '图鉴类别');
     const tabButtons = categories.map(category => {
       const tab = control(category.label, () => {
+        if (active === category) return;
         active = category;
         refreshCategories();
         resetPage();
@@ -395,7 +423,10 @@
     const familyLabel = make('label', 'trace-field');
     const family = make('select', 'utility');
     familyLabel.append(make('span', 'trace-caption', '流派'), family);
-    filters.append(searchLabel, familyLabel);
+    const roleLabel = make('label', 'trace-field');
+    const role = make('select', 'utility catalog-role-filter');
+    roleLabel.append(make('span', 'trace-caption', '伙伴定位'), role);
+    filters.append(searchLabel, familyLabel, roleLabel);
     const count = make('p', 'trace-caption catalog-count');
     count.setAttribute('role', 'status');
     const list = make('div', 'catalog-list catalog-gallery');
@@ -408,6 +439,7 @@
     toolbar.append(tabs, filters, pages);
     search.addEventListener('input', resetPage);
     family.addEventListener('change', resetPage);
+    role.addEventListener('change', resetPage);
     container.append(toolbar, guide, list);
     refreshCategories();
     renderEntries();
@@ -422,92 +454,29 @@
       familyLabel.hidden = !active.families.length;
       family.replaceChildren(option('', '所有流派'), ...active.families.map(group => option(group.id, group.name)));
       if (active.kind === 'companion') family.options[0].after(option('signature', '招牌伙伴'), option('mechanic', '特殊机制'));
-    }
-
-    function openLinkedEntry(kind, id) {
-      const category = byKind.get(kind);
-      const index = category?.entries.findIndex(entry => entry.id === id) ?? -1;
-      if (index < 0) return;
-      active = category;
-      search.value = '';
-      refreshCategories();
-      page = Math.floor(index / pageSize);
-      renderEntries();
-      const entry = [...list.children].find(child => child.dataset.entry === id);
-      if (!entry) return;
-      entry.open = true;
-      const summary = entry.querySelector('summary');
-      summary.focus({ preventScroll: true });
-      summary.scrollIntoView({ block: 'nearest' });
-    }
-
-    function setTiers(set) {
-      const tiers = make('ul', 'catalog-set-tiers');
-      for (const tier of set.tiers) {
-        const row = make('li', 'catalog-set-tier');
-        row.dataset.pieces = tier.pieces;
-        row.dataset.lane = tier.lane;
-        row.append(make('strong', 'catalog-set-count', tier.pieces === 3 ? '三人联动' : '双人联动'), i18n.effect(make('span', 'effect-description'), tier.description));
-        tiers.append(row);
-      }
-      return tiers;
-    }
-
-    function setParts(set) {
-      const panel = make('section', 'catalog-set-parts');
-      const links = make('div', 'catalog-set-links');
-      for (const id of set.pieces.companion) {
-        const companion = game.COMPANIONS[id];
-        if (!companion) continue;
-        const link = control(companion.name, () => openLinkedEntry('companion', id));
-        link.classList.add('catalog-set-link');
-        link.dataset.setLinkKind = 'companion';
-        link.dataset.setLinkId = id;
-        links.append(link);
-      }
-      panel.append(make('h4', '', '套装成员'), links);
-      return panel;
-    }
-
-    function setSearchTerms(set) {
-      return [...set.tiers.map(tier => tier.description), ...set.pieces.companion.map(id => game.COMPANIONS[id]?.name || '')];
-    }
-
-    function appendSets(detail, kind, item) {
-      if (kind === 'set') {
-        detail.append(setTiers(item), setParts(item));
-        return;
-      }
-      if (kind !== 'companion') return;
-      const sets = game.setLinks?.(kind, item.id) || [];
-      if (!sets.length) return;
-      const panel = make('section', 'catalog-set-relations');
-      panel.append(make('h4', '', '关联套装'));
-      for (const set of sets) {
-        const linked = control(set.name, () => openLinkedEntry('set', set.id));
-        linked.classList.add('catalog-set-link');
-        linked.dataset.setLinkKind = 'set';
-        linked.dataset.setLinkId = set.id;
-        panel.append(linked, setTiers(set));
-      }
-      detail.append(panel);
+      const roles = new Set(active.entries.map(item => item.crewRole));
+      const roleOptions = Object.entries(cardTerms.crewRoles).filter(([id]) => roles.has(id));
+      roleLabel.hidden = !roleOptions.length;
+      filters.toggleAttribute('data-crew-filters', !roleLabel.hidden);
+      role.replaceChildren(option('', '所有定位'), ...roleOptions.map(([id, name]) => option(id, name)));
     }
 
     function renderEntries() {
       const familyNames = Object.fromEntries(active.families.map(group => [group.id, group.name]));
       const query = search.value.trim().toLowerCase();
       const filter = family.value;
+      const selectedRole = role.value;
       const selectedFamily = active.families.find(group => group.id === filter);
       guide.hidden = !selectedFamily;
       guide.textContent = selectedFamily?.description ?? '';
       const matches = active.entries.filter(item => {
         const group = item.family || 'original';
         const matchesFilter = !filter || filter === group || (filter === 'signature' && item.signature) || (filter === 'mechanic' && item.mechanic);
-        if (!matchesFilter) return false;
+        if (!matchesFilter || (selectedRole && selectedRole !== item.crewRole)) return false;
+        if (!query) return true;
         const familyName = familyNames[group] || '';
         const tag = active.tag(item, familyName) || '';
-        const terms = [item.name, item.description, familyName, tag, ...cardTerms.summarize(active.kind, item)];
-        if (active.kind === 'set') terms.push(...setSearchTerms(item));
+        const terms = [item.name, item.description, familyName, tag, cardTerms.crewRoles[item.crewRole], ...cardTerms.summarize(active.kind, item)].filter(Boolean);
         const searchText = `${terms.join(' ')}\n${terms.map(term => i18n.text(term)).join(' ')}`.toLowerCase();
         return searchText.includes(query);
       });
@@ -532,8 +501,9 @@
         const group = familyNames[item.family || 'original'];
         const price = active.price?.(item);
         const tag = item.term || active.tag(item, group);
+        const badge = cardTerms.crewRoleBadge(item);
         const printedPrice = Number.isFinite(price) ? `${price} 枚金币` : '';
-        summary.title = [item.name, tag, printedPrice].filter(Boolean).join('\n');
+        summary.title = [item.name, badge?.textContent, tag, printedPrice].filter(Boolean).join('\n');
         const cover = make('span', 'catalog-card-art');
         const front = propCards.front(active.kind, item, { lazy: true });
         const back = make('span', 'card-back catalog-card-back');
@@ -544,7 +514,8 @@
         const copy = make('span', 'catalog-card-copy');
         copy.append(make('strong', 'catalog-card-name', item.name));
         const meta = make('span', 'catalog-card-meta');
-        if (tag) meta.append(make('span', 'catalog-card-tag', tag));
+        if (badge) meta.append(badge);
+        else if (tag) meta.append(make('span', 'catalog-card-tag', tag));
         if (printedPrice) meta.append(make('span', 'catalog-card-price', printedPrice));
         copy.append(meta);
         summary.append(cover, copy);
@@ -564,10 +535,8 @@
         detail.append(flip);
         entry.append(summary, detail);
         const source = active.source(item);
-        const kind = active.kind;
         entry.addEventListener('toggle', () => {
           if (entry.open && !detail.querySelector('.source-panel')) {
-            appendSets(detail, kind, item);
             detail.append(sourcePanel(game, source));
           }
         });

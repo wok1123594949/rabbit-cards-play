@@ -103,6 +103,60 @@ body:has(#rail-atmosphere[data-paused])::before { animation-play-state: paused; 
 .build-payoff-meta { color: #e7d9a9; font: 700 12px/1.23 var(--sans); }
 .build-payoff-meta:empty { display: none; }
 
+.play-area #table-zone[data-chain-tone="echo"][data-chain-heat] .table-oval {
+  border-color: #94e5d7;
+  box-shadow: inset 0 0 23px #74cfbe69, 0 0 14px #75daca57;
+}
+
+.play-area #table-zone[data-payoff-tone="echo"] #build-payoff {
+  border-color: #28564f;
+  background: #d4f6ee;
+  box-shadow: 0 3px #122f2c, 0 0 16px #73dac395;
+}
+
+.play-area #table-zone[data-payoff-tone="echo"] .build-payoff-meta { color: #20574e; }
+
+.play-area #table-zone[data-payoff-tone="surge"] #build-payoff {
+  border-color: #694120;
+  background: #ffe4a0;
+  box-shadow: 0 3px #3c2818, 0 0 19px #ffbd6890;
+}
+
+.play-area #table-zone .score-beat[data-tone="echo"],
+.motion-labels .motion-point[data-tone="echo"] {
+  --point-stock: #91dece;
+  border-color: #28564f;
+  color: #153e38;
+  background: #aaebdf;
+}
+
+.play-area #table-zone .score-beat[data-tone="surge"],
+.motion-labels .motion-point[data-tone="surge"] {
+  --point-stock: #ffc577;
+  border-color: #75441e;
+  color: #47260f;
+  background: #ffc577;
+}
+
+.ledger .hand-readout .preview-cause:has(.preview-chance):not([hidden]) { flex-wrap: wrap; }
+
+.ledger .hand-readout .preview-chance {
+  flex-basis: 100%;
+  color: #e6d0ff;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.play-area #table-zone .score-beat[data-tone="luck"],
+.motion-labels .motion-point[data-tone="luck"] {
+  --point-stock: #e1c1fb;
+  border-color: #785189;
+  color: #3c2550;
+  background: #e1c1fb;
+}
+
+.play-area #table-zone .score-beat:is([data-tone="echo"], [data-tone="surge"], [data-tone="luck"]) strong { color: inherit; }
+
 .motion-point[data-kind="setTimes"] {
   border-color: #f4cf83;
   background: #303e2a;

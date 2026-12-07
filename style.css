@@ -226,7 +226,7 @@ button.satchel-slot:hover { border-color: #e7a979; background: #563644; }
 .hand-heading { display: flex; align-items: center; gap: 11px; }
 .sort { min-height: 34px; padding: 5px 10px; font-size: 13px; }
 .sort[aria-pressed=true] { color: #ffe0ba; border-color: #b47c60; background: #51323a; }
-.hand { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: clamp(4px, .85vw, 12px); align-items: start; min-height: 123px; padding-top: 15px; }
+.hand { display: grid; grid-template-columns: repeat(var(--hand-slots, 8), minmax(0, 1fr)); gap: clamp(4px, .85vw, 12px); align-items: start; min-height: 123px; padding-top: 15px; }
 .card {
   --card-ink: #293540; --paper: #f6e3c5;
   position: relative; min-width: 0; display: grid; place-items: center; isolation: isolate;

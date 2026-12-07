@@ -102,7 +102,10 @@
     max-width: calc(var(--loadout-card-width) * 3 + 4px);
     margin-inline-start: 0;
   }
-  .play-area .loadout .fortune-group:not([hidden]) { margin-inline-start: auto; }
+  .play-area .loadout .fortune-group:not([hidden]) {
+    max-width: calc(var(--loadout-card-width) * var(--pouch-slots) + 2px * (var(--pouch-slots) - 1));
+    margin-inline-start: auto;
+  }
   .play-area .loadout .loadout-group:has(.crew-grid) {
     max-width: calc(var(--loadout-card-width) * var(--crew-slots) + 2px * (var(--crew-slots) - 1));
   }
@@ -139,7 +142,7 @@
   .play-area .hint-strip p { font-size: 11px; line-height: 1.2; }
 
   .play-area .hand {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--hand-slots, 8), minmax(0, 1fr));
     justify-items: center;
     gap: 4px;
     min-height: 0;

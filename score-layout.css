@@ -129,6 +129,65 @@
 .score-total[data-compact] { font-size: clamp(25px,3.6vw,43px); }
 .run-log summary { color: var(--gold); cursor: pointer; }
 
+.run-recap-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-block-end: 10px;
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.run-recap-gap { color: var(--rail-apricot, var(--gold)); }
+
+.run-recap {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.run-recap:has(.run-recap-crew) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
+
+.run-recap > section {
+  min-inline-size: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--rail-deep, var(--shell));
+}
+
+.run-recap h3 { color: var(--sub); font-size: 13px; font-weight: 700; line-height: 1.3; }
+.run-recap-peak { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px; }
+.run-recap-name { min-inline-size: 0; overflow-wrap: anywhere; }
+.run-recap-name span { display: block; margin-block-start: 3px; font-size: 14px; font-weight: 700; }
+.run-recap-score {
+  color: var(--rail-apricot, var(--gold));
+  font: 800 clamp(20px, 4vw, 34px)/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.run-recap-cards { grid-column: 1 / -1; justify-content: flex-start; padding: 0; }
+.run-recap-cards .trace-card { min-inline-size: 25px; min-block-size: 24px; aspect-ratio: auto; padding: 2px 4px; font-size: 13px; }
+.run-recap-impacts { display: grid; gap: 7px; margin: 7px 0 0; }
+.run-recap-impact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px; font-size: 14px; }
+.run-recap-impact dt { overflow-wrap: anywhere; }
+.run-recap-impact dd { margin: 0; color: var(--rail-mint, var(--green)); font-variant-numeric: tabular-nums; font-weight: 800; }
+
+#modal:is([data-view=won], [data-view=lost]) .run-log { margin-block-start: 8px; }
+#modal:is([data-view=won], [data-view=lost]) .run-log summary { padding: 4px 0; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .run-recap-meta { gap: 3px 8px; margin-block-end: 5px; font-size: 12px; }
+  .run-recap { gap: 5px; }
+  .run-recap > section { padding: 6px; }
+  .run-recap h3 { font-size: 11px; }
+  .run-recap-name span, .run-recap-impact { font-size: 12px; }
+  .run-recap-score { font-size: 21px; }
+  .run-recap-cards .trace-card { min-inline-size: 20px; min-block-size: 19px; padding: 1px 3px; font-size: 11px; }
+  .run-recap-impacts { gap: 4px; margin-block-start: 4px; }
+}
+
 .market-heading h2 {
   margin: 0;
   color: #ffe8b9;

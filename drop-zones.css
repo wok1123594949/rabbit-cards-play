@@ -29,6 +29,12 @@
   font: 750 clamp(12px, 2.6dvh, 21px)/1.2 var(--serif);
 }
 
+#deck-drop-title[data-deck-change] {
+  color: #cbe8ce;
+  font: 750 clamp(10px, 2.3dvh, 16px)/1.2 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+
 #deck-drop-cards {
   display: grid;
   grid-template-rows: repeat(4, minmax(0, 1fr));
@@ -65,18 +71,9 @@
   box-shadow: 0 0 0 2px #5da987;
 }
 
-#hand[data-targeting] > .card:not([data-drop-eligible], [data-tarot-example]) { opacity: .55; }
-#hand[data-targeting] > .card[data-drop-eligible] {
-  outline: 2px solid #71ab90;
-  outline-offset: -1px;
-}
-#hand[data-targeting] > .card[data-drop-ready] {
-  outline: 3px solid #8ddcba;
-  box-shadow: 0 0 12px #76cfa1a0;
-}
-
-:is(.deck-drop-card, #hand .card)[data-tarot-example],
-#fortune-slots [data-tarot-pending] {
+.deck-drop-card[data-tarot-example],
+#fortune-slots [data-tarot-pending],
+.market-pack [data-tarot-pending] {
   outline: 2px solid #93b8d3;
   outline-offset: -2px;
 }
@@ -97,23 +94,113 @@
   pointer-events: none;
 }
 
-.game:has(#deck-drop:not([hidden]), #hand[data-targeting]) #sale-zone {
-  inset: auto auto max(9px, env(safe-area-inset-bottom, 0px)) max(8px, calc((100vw - 1340px) / 2 + 20px));
-  width: min(168px, 19vw);
+.game:has(#deck-drop:not([hidden])) #tarot-hint { visibility: hidden; }
+
+:is(#sale-zone.sale-zone, .purchase-zone)[data-near-drop] {
+  inset: auto;
+  inline-size: clamp(118px, 12vw, 164px);
+  min-block-size: 46px;
   transform: none;
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'title' 'refund';
-  min-height: 0;
-  padding: 5px 7px;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  padding: 5px 8px;
+  border-width: 2px;
+  pointer-events: none;
+  text-align: center;
 }
 
-.game:has(#deck-drop:not([hidden]), #hand[data-targeting]) #sale-name { display: none; }
+:is(#sale-zone.sale-zone, .purchase-zone)[data-near-drop][hidden] { display: none; }
+#sale-zone.sale-zone[data-near-drop] {
+  grid-template-areas: 'title' 'refund';
+  border-color: var(--rail-coral, #e39d84);
+}
+#sale-zone[data-near-drop] #sale-name { display: none; }
+#sale-zone[data-near-drop] #sale-refund {
+  justify-self: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+:is(.purchase-zone, #sale-zone)[data-near-drop] strong {
+  font-size: clamp(12px, 1.15vw, 16px);
+  font-weight: 850;
+}
+#purchase-zone.purchase-zone[data-near-drop] { border-color: var(--rail-apricot, #e6b672); }
+#use-zone.purchase-zone[data-near-drop] { border-color: var(--rail-mint, #87caa0); }
+#use-zone.purchase-zone[data-use-blocked] {
+  border-color: #988779;
+  color: #e7d7bd;
+  background: #3e3731;
+}
+#use-zone .use-zone-detail {
+  max-width: 100%;
+  color: #c4dec7;
+  font: 700 clamp(9px, 2.4dvh, 13px)/1.15 var(--serif);
+  overflow-wrap: anywhere;
+}
 
-body:has(#deck-drop [data-drop-ready], #hand [data-drop-ready], #use-zone[data-drop-ready]) :is(.sale-ghost, .purchase-ghost) {
+#deck-drop[data-near-drop] {
+  inset: auto;
+  box-sizing: border-box;
+  gap: 4px;
+  padding: 6px 8px;
+  border-color: var(--rail-mint, #8ac896);
+  background: var(--rail-deep, #1a3025);
+  box-shadow: 0 3px 0 var(--rail-ink, #0d241e);
+}
+#deck-drop[data-near-drop] #deck-drop-cards {
+  grid-template-rows: repeat(var(--picker-rows, 4), minmax(0, 1fr));
+}
+#deck-drop[data-drop-picker="sample"] { grid-template-rows: 36px minmax(0, 1fr); }
+#deck-drop[data-drop-picker="sample"] #deck-drop-title {
+  align-self: center;
+  font-size: clamp(11px, 1.45vw, 14px);
+  overflow-wrap: anywhere;
+}
+#deck-drop[data-drop-picker="sample"] .deck-drop-card { font-size: clamp(13px, 1.65vw, 20px); }
+#deck-drop[data-drop-picker="sample"] .deck-drop-card:has(.deck-sample-enhancement) {
+  grid-template-columns: max-content max-content;
+  justify-content: center;
+  gap: 3px;
+}
+.deck-sample-enhancement {
+  padding: 2px;
+  border-radius: 3px;
+  color: #ffe5a7;
+  background: #375547;
+  font-size: .73em;
+}
+#deck-drop[data-drop-picker="replacement"] .deck-drop-card {
+  padding: 2px 4px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(11px, 1vw, 15px);
+}
+
+#fortune-slots[data-pouch-drop-active] .fortune-slot[data-replace-eligible] {
+  outline: 1px dashed var(--rail-mint, #86c49f);
+  outline-offset: -2px;
+  transform: none;
+}
+
+#fortune-slots[data-pouch-drop-active] .fortune-slot[data-drop-ready] {
+  outline: 2px solid var(--rail-mint, #86c49f);
+  outline-offset: 0;
+  box-shadow: 0 0 0 2px #83be9b75;
+}
+
+body:has(#deck-drop [data-drop-ready], #hand [data-drop-ready], #fortune-slots[data-pouch-drop-active] [data-drop-ready], .purchase-zone[data-drop-ready], #sale-zone[data-ready]) :is(.sale-ghost, .purchase-ghost) {
   opacity: .62;
 }
 
 @media (orientation: landscape) and (max-height: 560px) {
   .deck-drop-row { gap: 2px; }
-  .game:has(#deck-drop:not([hidden]), #hand[data-targeting]) #sale-title { font-size: 12px; }
+}
+
+@media (orientation: landscape) and (max-height: 330px) {
+  .game:has(#deck-drop:not([hidden])) #sale-zone.sale-zone[data-near-drop] { min-block-size: 62px; }
 }

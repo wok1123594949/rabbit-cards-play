@@ -1,76 +1,264 @@
-.catalog-gallery .catalog-entry[data-entry-kind=set][open],
-.catalog-gallery .catalog-entry[open]:has(.catalog-set-relations) {
-  grid-column: 1 / -1;
-}
-
-.catalog-gallery .catalog-entry[data-entry-kind=set][open] > .catalog-card-front,
-.catalog-gallery .catalog-entry[open]:has(.catalog-set-relations) > .catalog-card-front {
-  grid-template-columns: clamp(48px, 12vw, 88px) minmax(0, 1fr);
+.play-area .loadout .crew-label {
+  flex-wrap: nowrap;
   align-items: center;
-  padding-inline-end: 26px;
+  gap: 8px;
 }
 
-.catalog-gallery .catalog-entry[data-entry-kind=set][open] .catalog-card-art,
-.catalog-gallery .catalog-entry[open]:has(.catalog-set-relations) .catalog-card-art {
-  height: clamp(46px, 10vw, 80px);
-}
+.play-area .loadout .crew-label h2 { white-space: nowrap; overflow-wrap: normal; }
 
-.catalog-set-tiers {
-  display: grid;
+.sets-open {
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
-  margin: 7px 0;
-  padding: 0;
+  min-block-size: 28px;
+  padding: 1px 8px;
+  border: 1px solid var(--rail-line);
+  border-radius: 5px;
+  color: var(--rail-paper);
+  background: var(--rail-deep);
+  box-shadow: 0 2px 0 var(--rail-ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sets-open::before {
+  content: '';
+  inline-size: 8px;
+  block-size: 8px;
+  border: 1px solid currentColor;
+  border-radius: 1px;
+  color: var(--rail-mint);
+  transform: rotate(45deg);
+}
+
+.sets-open:is(:hover, :focus-visible) {
+  border-color: var(--rail-apricot);
+  background: var(--rail-teal);
+}
+
+#modal[data-view=sets] {
+  inline-size: min(43rem, calc(100% - 24px));
+  block-size: min(37rem, calc(100dvh - 28px));
+  overflow: hidden;
+}
+
+#modal[data-view=sets] .modal-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  block-size: 100%;
+  padding: 14px 18px 18px;
+}
+
+#modal[data-view=sets] .modal-head {
+  align-items: center;
+  margin: 0 0 10px;
+  padding-block: 0 9px;
+  border-bottom: 1px solid var(--line);
+}
+
+#modal[data-view=sets] #modal-title {
+  font-size: clamp(20px, 3vw, 28px);
+}
+
+.trait-board {
+  display: grid;
+  grid-template-columns: minmax(145px, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.trait-list, .trait-detail {
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rail-line) var(--rail-deep);
+}
+
+.trait-list, .trait-members, .trait-tiers {
+  margin: 0;
   list-style: none;
 }
 
-.catalog-set-tier {
+.trait-list {
+  padding: 2px 4px 3px 2px;
+  scrollbar-gutter: stable;
+}
+
+.trait-list > li + li { margin-block-start: 5px; }
+
+.trait-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 4px 7px 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--rail-deep);
+  color: var(--ink);
+  line-height: 1.2;
+  text-align: start;
+}
+
+.trait-row[data-state=empty] { color: var(--sub); }
+
+.trait-row[data-state=active] {
+  border-color: var(--rail-mint);
+  background: #235652;
+}
+
+.trait-row[aria-pressed=true] {
+  border-color: var(--rail-apricot);
+  background: #285b65;
+  box-shadow: inset 2px 0 var(--rail-apricot);
+}
+
+.trait-row:is(:hover, :focus-visible) { border-color: var(--rail-apricot); }
+.trait-row:focus-visible, .trait-detail:focus-visible { outline: 2px solid var(--rail-apricot); outline-offset: -2px; }
+.trait-row-name { font-size: 13px; font-weight: 750; overflow-wrap: anywhere; }
+.trait-progress { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.trait-row[data-state=active] .trait-progress { color: var(--rail-mint); }
+.trait-row[data-state=partial] .trait-progress { color: var(--rail-apricot); }
+
+.trait-icon, .trait-member-art {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--rail-ink);
+}
+
+.trait-icon { inline-size: 31px; block-size: 31px; border-radius: 4px; }
+.trait-icon img, .trait-member-art img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+
+.trait-detail {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--rail-deep);
+}
+
+.trait-detail-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 8px;
+}
+
+.trait-name { font-size: clamp(16px, 2.3vw, 21px); line-height: 1.15; overflow-wrap: anywhere; }
+.trait-status { color: var(--dim); font-size: 12px; font-weight: 700; }
+.trait-status[data-unlocked] { color: var(--rail-mint); }
+
+.trait-members {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-block: 12px 15px;
+  padding: 0;
+}
+
+.trait-member {
+  min-inline-size: 0;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.23;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.trait-member[data-owned] { color: var(--rail-paper); }
+
+.trait-member-art {
+  inline-size: min(100%, 86px);
+  aspect-ratio: 1;
+  margin: 0 auto 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.trait-member:not([data-owned]) img { opacity: .65; filter: grayscale(.8); }
+.trait-member[data-owned] .trait-member-art { border-color: var(--rail-mint); }
+.trait-member[data-owned] .trait-member-art::after {
+  content: '✓';
+  position: absolute;
+  inset: auto 2px 2px auto;
+  display: grid;
+  place-items: center;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 4px;
+  color: var(--rail-deep);
+  background: var(--rail-mint);
+  font-weight: 900;
+}
+
+.trait-tiers {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+}
+
+.trait-tier {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 6px;
-  padding: 5px 6px;
+  align-items: start;
+  gap: 7px;
+  padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  background: #182d24;
-  color: #eee2c8;
+  border-radius: 6px;
+  color: var(--sub);
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
-.catalog-set-count { color: var(--gold); }
-
-.catalog-set-parts, .catalog-set-relations {
-  margin-block: 8px;
-  padding-block-start: 7px;
-  border-top: 1px solid var(--line);
+.trait-tier[data-unlocked] {
+  color: var(--rail-paper);
+  border-color: var(--rail-mint);
+  background: #21534d;
 }
 
-.catalog-set-parts h4, .catalog-set-relations h4 {
-  margin: 0 0 5px;
-  color: var(--gold);
-  font: 750 14px / 1.35 var(--serif);
+.trait-threshold {
+  min-inline-size: 30px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  color: var(--rail-paper);
+  background: var(--rail-panel);
+  text-align: center;
+  white-space: nowrap;
 }
 
-.catalog-set-part {
-  display: grid;
-  gap: 3px;
-  margin-block-start: 5px;
-}
-
-.catalog-set-links { display: flex; flex-wrap: wrap; gap: 4px; }
-
-.catalog-set-link.utility {
-  min-width: 0;
-  max-width: 100%;
-  min-height: 30px;
-  padding: 3px 6px;
-  color: #f1d397;
-  font-size: 12px;
-  line-height: 1.25;
-  text-align: start;
-  white-space: normal;
-}
+.trait-tier[data-unlocked] .trait-threshold { color: var(--rail-ink); background: var(--rail-mint); }
+.trait-effect { overflow-wrap: anywhere; }
 
 .trace-step:is([data-step-kind=setBase], [data-step-kind=setFactor], [data-step-kind=setFinal], [data-step-kind=setCoins]) .trace-step-title {
   color: #eed29b;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .play-area .loadout .crew-label { gap: 5px; }
+  .sets-open { min-block-size: 20px; padding-inline: 5px; font-size: 10px; }
+  .sets-open::before { inline-size: 6px; block-size: 6px; }
+  #modal[data-view=sets] { block-size: calc(100dvh - 16px); }
+  #modal[data-view=sets] .modal-panel { padding: 6px 9px 8px; }
+  #modal[data-view=sets] .modal-head { margin-block-end: 6px; padding-block-end: 5px; }
+  .trait-board { gap: 6px; }
+  .trait-row { min-block-size: 34px; gap: 5px; padding: 3px 4px; }
+  .trait-row-name, .trait-progress { font-size: 11px; }
+  .trait-icon { inline-size: 24px; block-size: 24px; }
+  .trait-detail { padding: 6px; }
+  .trait-name { font-size: 15px; }
+  .trait-members { gap: 5px; margin-block: 6px 6px; }
+  .trait-member { font-size: 11px; }
+  .trait-member-art { max-inline-size: 36px; margin-block-end: 3px; }
+  .trait-tiers { gap: 4px; }
+  .trait-tier { font-size: 11px; line-height: 1.35; gap: 5px; padding: 4px; }
+  .trait-threshold { min-inline-size: 22px; }
 }

@@ -80,7 +80,7 @@
       }
       if (!target || !sourceAvailable(source)) return;
       const latest = quote(source);
-      if (latest && latest.id === action.id && latest.price === action.price) buy(action, target);
+      if (latest && latest.id === action.id && latest.price === action.price) buy(action, target, { x: event.clientX, y: event.clientY });
     }
 
     function cancel() { finish(); }

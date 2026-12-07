@@ -20,6 +20,14 @@
       artwork.append(img);
     }
     card.append(artwork);
+    if (entry.effect?.type === 'suit-set') {
+      const suit = globalThis.Burrow.SUITS[entry.effect.value];
+      card.dataset.ticketSuit = entry.effect.value;
+      const badge = document.createElement('span');
+      badge.className = 'prop-suit-stamp';
+      badge.textContent = suit.symbol;
+      card.append(badge);
+    }
     return card;
   }
 

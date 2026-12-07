@@ -53,7 +53,7 @@
     let output;
     if (locale === 'zh-Hant') {
       const map = globalThis.BurrowTraditional || {};
-      output = map.phrases?.[key] || [...key].map(char => map.chars?.[char] || char).join('');
+      output = globalThis.BurrowCrewSetHant?.[key] || map.phrases?.[key] || [...key].map(char => map.chars?.[char] || char).join('');
     } else {
       const column = columns[locale];
       output = dictionary.get(key)?.[column]?.trim();

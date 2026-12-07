@@ -1,8 +1,9 @@
 (function (root) {
   'use strict';
 
-  // ID, localized job names, build family, shop price, condition, score lane, power,
-  // optional growth [condition, cap, increase], optional redraw priority, optional special mechanic.
+  // Stable catalogue identity with its original rule data for archived settlements.
+  // ID, localized job names, family, price, archived condition, lane, value, growth,
+  // redraw priority, special mechanic, earliest crew-pack stock version.
   const roster = [
     ["lamplighter", "站台灯员", "Platform Lamplighter", "ホーム灯守", "승강장 등불지기", "utility", 4, "any", "base", 13],
     ["scribe", "行车记事员", "Journey Recorder", "運行記録員", "운행 기록원", "utility", 6, "formed", "base", 10, ["repeat", 7, 3]],
@@ -117,6 +118,22 @@
     ["rabbit-replay-conductor", "回声调车长", "Echo Yardmaster", "反響の入換主任", "메아리 입환장", "groups", 9, "threeExact", "times", 2, null, null, "replayFinale"],
     ["rabbit-brake-guard", "制轮巡检员", "Brake Inspector", "制輪の巡回検査員", "제동판 순회 점검원", "high", 5, "any", "redraw", 0, null, "brakeCoverage"],
     ["rabbit-replay-fitter", "回声整备员", "Echo Fitter", "反響の整備係", "메아리 정비원", "groups", 6, "any", "redraw", 0, null, "replayThree"],
+    ["rabbit-caboose-cook", "夜炊餐车厨", "Midnight Dining Car Cook", "夜炊き食堂車の料理人", "야식 식당차 요리사", "fullHouse", 6, "fullHouse", "base", 7, null, null, "lowFullHouse", 4],
+    ["rabbit-caboose-pantry", "夜炊配菜员", "Midnight Pantry Hand", "夜炊きの盛り付け係", "야식 식재료 준비원", "fullHouse", 5, "any", "redraw", 0, null, "fullHouseReserve", null, 4],
+    ["rabbit-caboose-host", "夜炊领座员", "Midnight Dining Host", "夜炊きの案内係", "야식 좌석 안내원", "fullHouse", 8, "fullHouseReserve", "factor", 4, null, null, null, 4],
+    ["rabbit-signal-lens", "追灯磨镜员", "Chaser Lens Grinder", "追い灯のレンズ研磨工", "추적등 렌즈 연마공", "straight", 5, "redrawRunFour", "base", 17, null, null, null, 4],
+    ["rabbit-signal-wire", "追灯牵线员", "Chaser Cable Rigger", "追い灯の配線工", "추적등 배선공", "straight", 6, "any", "redraw", 0, null, "runFinish", null, 4],
+    ["rabbit-signal-chief", "追灯调度长", "Chaser Dispatch Chief", "追い灯の運行主任", "추적등 운행 책임자", "straight", 8, "straightSwitch", "factor", 3, null, null, null, 4],
+    ["rabbit-return-porter", "回程行李员", "Return Trip Porter", "帰路の荷物係", "귀로 짐 운반원", "high", 4, "highFirstCourtHeld", "coins", 2, null, null, null, 4],
+    ["rabbit-commuter-counter", "通勤检数员", "Commuter Ticket Counter", "通勤切符の計数係", "통근표 집계원", "twoPair", 6, "sameParityTwoPair", "factor", 3, null, null, null, 4],
+    ["rabbit-velvet-upholsterer", "绒座裁缝", "Velvet Upholsterer", "ビロード座席の仕立屋", "벨벳 좌석 재단사", "twoPair", 7, "twoPair", "final", 14, null, null, "heldCourtTwoPair", 4],
+    ["rabbit-night-whistler", "夜线司笛员", "Night Line Whistler", "夜線の汽笛係", "야간선 기적 기사", "high", 8, "lastHighSingle", "times", 3, null, null, null, 4],
+    ["rabbit-bridge-splicer", "桥面拼接员", "Bridge Splicer", "橋桁の継ぎ工", "교량 상판 이음공", "straight", 6, "incompleteRunUpgraded", "base", 33, null, null, null, 4],
+    ["rabbit-rain-dispatch", "雨信播报员", "Rain Signal Broadcaster", "雨信号の放送係", "빗신호 방송원", "flush", 9, "flushAfterHigh", "times", 2, null, null, null, 4],
+    ["rabbit-freight-stacker", "货车叠箱员", "Freight Crate Stacker", "貨車の木箱積み係", "화물차 상자 적재원", "groups", 8, "four", "final", 24, null, null, "heldBelowFour", 4],
+    ["rabbit-glaze-curator", "釉面鉴收员", "Glaze Examiner", "釉薬の検品係", "유약 검수원", "utility", 7, "mixedScoringEnchants", "factor", 3, null, null, null, 4],
+    ["rabbit-platform-sweeper", "散票清扫员", "Loose Ticket Sweeper", "端切符の掃除係", "낱표 청소원", "utility", 5, "singleLowKicker", "final", 22, null, null, null, 4],
+    ["rabbit-constellation-signal", "星灯调仪员", "Starlamp Calibrator", "星灯の調整係", "별등 보정원", "utility", 8, "upgradedWithoutSwap", "factor", 4, null, null, null, 4],
   ];
 
   root.BurrowRabbitRoster = roster;

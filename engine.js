@@ -15,8 +15,11 @@
   const MIN_DECK_SIZE = 16;
   const MAX_DECK_SIZE = 64;
   const HANDS = [
+    { id: 'flushFive', name: '同花五条', base: 135, factor: 13, hidden: true, description: '五张牌点数相同，花色也相同。' },
+    { id: 'flushHouse', name: '同花葫芦', base: 115, factor: 12, hidden: true, description: '三张同点数牌和一对，五张牌花色相同。' },
+    { id: 'five', name: '五条', base: 100, factor: 11, hidden: true, description: '五张牌点数相同。' },
     { id: 'straightFlush', name: '同花顺', base: 85, factor: 9, description: '五张同花色且点数连续。' },
-    { id: 'four', name: '四条', base: 62, factor: 7, description: '至少四张点数相同。五张同点数时，先打出的四张计分。' },
+    { id: 'four', name: '四条', base: 62, factor: 7, description: '四张牌点数相同，只计这四张牌。' },
     { id: 'fullHouse', name: '葫芦', base: 42, factor: 5, description: '三张同点数牌加上一对。' },
     { id: 'flush', name: '同花', base: 36, factor: 4, description: '五张牌同花色。' },
     { id: 'straight', name: '顺子', base: 34, factor: 4, description: '五张点数连续。A 可以接在 K 后或 2 前。' },
@@ -29,9 +32,10 @@
   const rabbitBook = root.BurrowRabbits || (commonJs ? require('./rabbits.js') : null);
   const synergyBook = root.BurrowSynergy || (commonJs ? require('./synergy.js') : null);
   const expansion = root.BurrowExpansion || (commonJs ? require('./expansion.js') : null);
-  const { BLINDS = [], ENDLESS_BLINDS = [], TERMINAL_TACTICS = {}, DECKS = {}, CHALLENGES = {}, MARKS = {}, FINISHES = {}, FORTUNES = {}, PLANETS = {}, PACKS = {}, PASSES = {} } = expansion || {};
+  const { BLINDS = [], ENDLESS_BLINDS = [], TERMINAL_TACTICS = {}, TERMINAL_RULES_V2 = {}, TERMINAL_CONSTRAINTS = {}, DECKS = {}, CHALLENGES = {}, MARKS = {}, FINISHES = {},
+    FORTUNES = {}, PLANETS = {}, PACKS = {}, PASSES = {} } = expansion || {};
   const FORTUNE_INVENTORY = { ...FORTUNES, ...PLANETS };
-  const FACE_FORTUNES = new Set(['suit-next', 'rank-up', 'rank-down', 'copy-rank', 'remove']);
+  const FACE_FORTUNES = new Set(['suit-next', 'suit-set', 'rank-up', 'rank-down', 'copy-rank', 'remove']);
   const PLANETS_BY_HAND = Object.fromEntries(Object.values(PLANETS).map(card => [card.effect.value, card]));
   const PREVIOUS_PLANET_GAINS = {
     'planet-mist': { base: 20, factor: 1 },
@@ -40,13 +44,21 @@
     'planet-ember': { base: 8, factor: 1 },
   };
   const COMPANIONS = rabbitBook?.byId || {};
+  const VARIETY_COMPANIONS = rabbitBook?.playedBalanceV10 || COMPANIONS;
+  const STRATEGY_COMPANIONS = rabbitBook?.playedBalanceV9 || COMPANIONS;
+  const GROUP_COMPANIONS = rabbitBook?.playedBalanceV8 || COMPANIONS;
+  const CHAIN_COMPANIONS = rabbitBook?.playedBalanceV7 || COMPANIONS;
+  const PLAYED_COMPANIONS = rabbitBook?.playedBalanceV6 || COMPANIONS;
+  const PRE_PLAYED_COMPANIONS = rabbitBook?.prePlayedBalance || COMPANIONS;
   const REDRAW_REFUNDS = new Set(['flushRefund', 'pairRefund']);
   const STATION_SUPPORT = new Set(['pairSeal', ...REDRAW_REFUNDS]);
   const COMPANION_FAMILIES = Object.fromEntries((rabbitBook?.families || []).map(family => [family.id, family]));
-  const STARTER_COMPANIONS = new Set(['lamplighter', 'scribe', 'astrologer', 'florist', 'ranger', 'duchess', 'player']);
-  const BUILD_OPENERS = new Set(['rabbit-night-ferry', 'rabbit-silver-edger', 'rabbit-clipped-coupon',
-    'rabbit-ready-register', 'rabbit-gilded-blank', 'rabbit-carry-over']);
-  const BUILD_CONNECTIONS = [
+  const EARLY_CREW_VISITS = 4;
+  const SEAL_COMPANIONS = new Set(['rabbit-seal-reader', 'rabbit-twin-engraving', 'rabbit-glass-etcher',
+    'rabbit-closed-drawer', 'rabbit-gilded-blank']);
+  const SEAL_UPGRADE = 'rabbit-side-wax';
+  const PAIR_BRIDGE = 'rabbit-cross-thread';
+  const PRE_PLAYED_CONNECTIONS = [
     ['ordered-straight', 'rabbit-carry-over', card => card.family === 'straight' && card.lane === 'redraw'],
     ['adjacent-two-pair', 'rabbit-silver-edger', card => card.id === 'rabbit-seal-reader'],
     ['enchanted-groups', 'rabbit-ready-register', card => card.special === 'pairSeal'],
@@ -61,6 +73,10 @@
   ];
   const SET_LIST = synergyBook?.sets || [];
   const SETS = Object.fromEntries(SET_LIST.map(set => [set.id, set]));
+  const PRE_PLAYED_SET_LIST = synergyBook?.previousSets || SET_LIST;
+  const PRE_PLAYED_SETS = Object.fromEntries(PRE_PLAYED_SET_LIST.map(set => [set.id, set]));
+  const VARIETY_SET_LIST = synergyBook?.varietySets || SET_LIST;
+  const VARIETY_SETS = Object.fromEntries(VARIETY_SET_LIST.map(set => [set.id, set]));
   const BELL_SCHEDULE = [5, 4, 3, 5, 4];
   const BELL_BONUS = { 3: 38, 4: 26, 5: 16 };
   const STAGES = [
@@ -113,6 +129,8 @@
     'skip-dividend': { name: '转乘分红', kind: 'coins', timing: 'immediate', amount: 7 },
     'terminus-bounty': { name: '终到悬赏', kind: 'bounty', timing: 'run', amount: 12 },
     'hire-credit': { name: '招募抵扣券', kind: 'hireCredit', timing: 'market', amount: 6 },
+    'free-workshop': { name: '雾巷赠票', kind: 'giftPack', timing: 'market', amount: 1 },
+    'crew-recruit': { name: '同行调令', kind: 'recruitFamily', timing: 'market', amount: 1 },
   };
   const LEGACY_SKIP_AMOUNTS = {
     'small-stipend': 2, 'large-stipend': 3, 'reserve-redraw': 1, 'first-base': 18, 'extra-play': 1, stargazer: 1,
@@ -129,16 +147,24 @@
     small: [...SKIP_POOLS.small, 'first-base'],
     big: [...SKIP_POOLS.big, 'terminus-bounty'],
   };
-  const SKIP_PLANET_HANDS = ['high', 'pair', 'twoPair', 'three', 'straight', 'flush', 'fullHouse'];
-  const SKIP_MODIFIERS = { extraPlays: 0, firstBase: 0, steadyBase: 0, marketRerolls: 0, hireCredit: 0, bounty: 0 };
+  const MARKET_SKIP_POOLS = {
+    small: [...UPDATED_SKIP_POOLS.small, 'free-workshop'],
+    big: [...UPDATED_SKIP_POOLS.big, 'crew-recruit'],
+  };
+  const SKIP_PLANET_HANDS = ['high', 'pair', 'twoPair', 'three', 'straight', 'flush', 'fullHouse', 'five', 'flushHouse', 'flushFive'];
+  const SKIP_MODIFIERS = { extraPlays: 0, firstBase: 0, steadyBase: 0, marketRerolls: 0, hireCredit: 0, bounty: 0, giftPack: 0, recruitFamily: null };
   const MAX_SWAPS = 4;
   const MAX_INTEREST = 5;
   const INTEREST_STEP = 6;
   const VAULT_INTEREST = 2;
   const PACK_CHOICE_COUNT = 3;
-  const PACK_STOCK_VERSION = 3;
+  const PACK_STOCK_VERSION = 13;
+  const PRE_OPEN_USE_PACK_STOCK = 12;
+  const PRE_DECKBUILD_PACK_STOCK = 11;
+  const PLAYING_REPLACEMENT_COST = 2;
+  const EXPRESS_TICKET_CHANCE = 45;
   const REPAIR_TARGET = 3;
-  const REPAIR_TICKETS = new Set(WORKSHOP_BUILDS.map(build => build.ticket));
+  const REPAIR_TICKETS = Object.freeze(['fortune-ember', 'fortune-carbon-copy', 'fortune-relay-coat', 'fortune-brake-shoe']);
   const REROLL_COSTS = [3, 5];
   const SALE_KINDS = {
     companion: { field: 'companions', catalog: COMPANIONS },
@@ -146,10 +172,18 @@
   };
   const SHOP_CATALOG = { companion: COMPANIONS, fortune: FORTUNES, planet: PLANETS, pack: PACKS, pass: PASSES };
   const RETIRED_OFFER_KINDS = new Set(['relic', 'item', 'seal', 'study', 'purse']);
-  const SAVE_VERSION = 3;
-  const COMPARISON_VERSION = 5;
+  const SAVE_VERSION = 4;
+  const COMPARISON_VERSION = 12;
+  const VARIETY_COMPARISON = 10;
+  const STRATEGY_COMPARISON = 9;
+  const GROUP_COMPARISON = 8;
+  const CHAIN_COMPARISON = 7;
+  const PLAYED_COMPARISON = 6;
+  const PRE_PLAYED_COMPARISON = 5;
   const PREVIOUS_BALANCE_VERSION = 3;
   const BUILD_RULES_VERSION = 9;
+  const TERMINAL_RULE_VERSION = 3;
+  const BONUS_TERMINAL_RULE_VERSION = 2;
   const OPENING = ['spades-9', 'hearts-9', 'hearts-12', 'clubs-6', 'diamonds-14', 'hearts-3', 'spades-13', 'clubs-8'];
 
   function rankLabel(rank) {
@@ -165,23 +199,17 @@
   }
 
   function companionBalance(id, comparisonVersion) {
-    return (comparisonVersion <= PREVIOUS_BALANCE_VERSION ? rabbitBook?.previousBalance?.[id] : null) ?? COMPANIONS[id];
+    if (comparisonVersion <= PREVIOUS_BALANCE_VERSION && rabbitBook?.previousBalance?.[id]) return rabbitBook.previousBalance[id];
+    if (comparisonVersion <= PRE_PLAYED_COMPARISON) return PRE_PLAYED_COMPANIONS[id];
+    if (comparisonVersion <= PLAYED_COMPARISON) return PLAYED_COMPANIONS[id];
+    if (comparisonVersion <= CHAIN_COMPARISON) return CHAIN_COMPANIONS[id];
+    if (comparisonVersion <= GROUP_COMPARISON) return GROUP_COMPANIONS[id];
+    if (comparisonVersion <= STRATEGY_COMPARISON) return STRATEGY_COMPANIONS[id];
+    return comparisonVersion <= VARIETY_COMPARISON ? VARIETY_COMPANIONS[id] : COMPANIONS[id];
   }
 
   function planetGains(planet, comparisonVersion) {
     return (comparisonVersion <= PREVIOUS_BALANCE_VERSION ? PREVIOUS_PLANET_GAINS[planet?.id] : null) ?? planet;
-  }
-
-  function normalizeEnchantment(card) {
-    if (card.seal && (card.mark || card.finish)) {
-      const { mark, finish, ...sealed } = card;
-      return sealed;
-    }
-    if (card.mark && card.finish) {
-      const { finish, ...marked } = card;
-      return marked;
-    }
-    return card;
   }
 
   function buildDeck(deck = null) {
@@ -255,13 +283,26 @@
   }
 
   function hasPass(state, effect) {
-    return state.passes?.some(id => PASSES[id]?.effect === effect) || false;
+    return Array.isArray(state?.passes) && state.passes.some(id => PASSES[id]?.effect === effect);
+  }
+
+  function handCapacity(state) {
+    return HAND_SIZE + Number(hasPass(state, 'hand-size'));
+  }
+
+  function fortuneCapacity(state) {
+    return MAX_FORTUNES + Number(hasPass(state, 'pouch-size'));
+  }
+
+  function companionOfferCapacity(state) {
+    return SHOP_COMPANION_SLOTS + Number(hasPass(state, 'market-size'));
   }
 
   function passAllowed(state, pass) {
     const challenge = challengeFor(state);
     if (pass.effect === 'interest') return !challenge?.noInterest;
     if (pass.effect === 'swap') return (challenge?.swapLimit ?? MAX_SWAPS) > 2;
+    if (pass.effect === 'market-size') return !challenge?.banCompanions;
     return true;
   }
 
@@ -274,7 +315,33 @@
   }
 
   function terminalTactic(state, stage) {
+    // Existing runs omit the version and keep their original station tactics.
+    const id = stage.templateId || stage.id;
+    if (state?.terminalRules === TERMINAL_RULE_VERSION && TERMINAL_CONSTRAINTS[id]) return TERMINAL_CONSTRAINTS[id];
+    if ([TERMINAL_RULE_VERSION, BONUS_TERMINAL_RULE_VERSION].includes(state?.terminalRules)) return TERMINAL_RULES_V2[id];
     return state?.stationTactics ? TERMINAL_TACTICS[stage.id] : undefined;
+  }
+
+  function terminalPlayProblem(state, cards, hand, tactic) {
+    if (tactic?.kind === 'no-repeat' && hand.id !== 'high' && hand.id === state.lastHand) {
+      return '上一手已打出这个牌型。请换一种牌型。';
+    }
+    if (tactic?.kind === 'minimum-three' && cards.length < Math.min(3, state.hand.length)) return tactic.ruleLabel;
+    return null;
+  }
+
+  function terminalRedrawProblem(state) {
+    if (state?.phase !== 'play' || state.lastHand !== null) return null;
+    const tactic = terminalTactic(state, activeStage(state));
+    return tactic?.kind === 'first-play' ? tactic.ruleLabel : null;
+  }
+
+  function terminalPlayRestriction(state, ids) {
+    const cards = selectedCards(state, ids);
+    if (!cards) return null;
+    const tactic = terminalTactic(state, activeStage(state));
+    if (!tactic || tactic.points) return null;
+    return terminalPlayProblem(state, cards, classifyHand(cards).hand, tactic);
   }
 
   function stageInfo(stage, state) {
@@ -282,10 +349,12 @@
     const challenge = state ? challengeFor(state) : null;
     const hands = Math.max(1, (stage.hands || 4) + (challenge?.handDelta || 0));
     const goal = Math.min(MAX_ENDLESS_TARGET, Math.max(1, Math.round(target * (challenge?.targetScale || 1))));
-    const label = !usesStationRule(stage) ? null : stage.clock && hands < BELL_SCHEDULE.length
-      ? `本挑战的 ${hands} 声钟依次对应 ${BELL_SCHEDULE.slice(0, hands).join('、')} 张牌。` : terminalTactic(state, stage)?.ruleLabel ?? ruleLabel;
+    const tactic = terminalTactic(state, stage);
+    const label = !usesStationRule(stage) ? null : tactic?.ruleLabel ?? (stage.clock && hands < BELL_SCHEDULE.length
+      ? `本挑战的 ${hands} 声钟依次对应 ${BELL_SCHEDULE.slice(0, hands).join('、')} 张牌。` : ruleLabel);
     return { id, name, description, ruleLabel: label, target: goal, reward, art, hands, rules: 'current',
-      ...(blindType && { blindType, chapter, scene }), ...(templateId && { templateId }) };
+      ...(blindType && { blindType, chapter, scene }), ...(templateId && { templateId }),
+      ...(tactic?.kind && { terminalKind: tactic.kind, ...(!tactic.points && { terminalConstraint: true }) }) };
   }
 
   function activeStage(state) {
@@ -297,10 +366,10 @@
   function ruleFor(state) {
     const stage = activeStage(state);
     const description = stage.description;
-    if (!stage.clock) {
-      const tactic = terminalTactic(state, stage);
+    const tactic = terminalTactic(state, stage);
+    if (!stage.clock || tactic) {
       return { label: usesStationRule(stage) ? tactic?.ruleLabel ?? stage.ruleLabel : null, description,
-        orderedEndpoints: tactic?.id === 'rail-coppercog', schedule: null, step: null, cardCount: null, bonus: null };
+        orderedEndpoints: tactic?.id === 'rail-coppercog' && !tactic.kind, schedule: null, step: null, cardCount: null, bonus: null };
     }
     const regularHands = state.stage.hands - (state.skipRewards?.extraPlays ?? 0);
     const schedule = BELL_SCHEDULE.slice(0, regularHands);
@@ -363,7 +432,7 @@
         if (index >= 0) state.hand.push(...state.draw.splice(index, 1));
       }
     }
-    drawCards(state, HAND_SIZE - state.hand.length);
+    drawCards(state, handCapacity(state) - state.hand.length);
   }
 
   function newRun(seed, { tutorial = true, mode = 'classic', deckId = 'standard', challengeId = null, chooseFirst = false } = {}) {
@@ -381,6 +450,8 @@
       tutorial: tutorial !== false,
       mode: blind ? 'blind' : 'classic',
       stationTactics: blind,
+      marketRewards: blind,
+      ...(blind && { terminalRules: TERMINAL_RULE_VERSION }),
       deckId: deck?.id || 'standard',
       challengeId: challenge?.id || null,
       endless: false,
@@ -412,7 +483,7 @@
     return state;
   }
 
-  function skipRewardInfo(id, { amount = SKIP_REWARDS[id].amount, handId, cards } = {}) {
+  function skipRewardInfo(id, { amount = SKIP_REWARDS[id].amount, handId, cards, family } = {}) {
     const reward = { id, ...SKIP_REWARDS[id], amount };
     if (reward.kind === 'coins') {
       reward.short = `立即 +${amount} 金币`;
@@ -445,6 +516,13 @@
     } else if (reward.kind === 'hireCredit') {
       reward.short = `下次招募抵扣 ${amount} 金币`;
       reward.detail = `下次进入夜市时，首次招募伙伴最多抵扣 ${amount} 金币。`;
+    } else if (reward.kind === 'giftPack') {
+      reward.short = '下次夜市送机务票包';
+      reward.detail = '下次进入夜市时，可免费打开一包雾签匣。';
+    } else if (reward.kind === 'recruitFamily') {
+      reward.family = family;
+      reward.short = `夜市补充${COMPANION_FAMILIES[family]?.name}伙伴`;
+      reward.detail = `下一次夜市额外出售一位${COMPANION_FAMILIES[family]?.name}伙伴，刷新时保留。`;
     } else if (reward.kind === 'bounty') {
       reward.short = `通过终点站 +${amount} 金币`;
       reward.detail = `通过下一个终点站后，额外获得 ${amount} 金币。`;
@@ -453,7 +531,7 @@
   }
 
   function skipPlanetHand(state, amount, rng) {
-    const choices = SKIP_PLANET_HANDS.filter(id => (state.planetLevels[id] || 0) + amount <= planetUpgradeLimit(state));
+    const choices = SKIP_PLANET_HANDS.filter(id => handDiscovered(state, id) && (state.planetLevels[id] || 0) + amount <= planetUpgradeLimit(state));
     if (!choices.length) return null;
     const recent = state.settlements.slice(-10).map(entry => entry.handName);
     const votes = choices.map(id => recent.filter(name => name === HAND_BY_ID[id].name).length);
@@ -463,6 +541,7 @@
   }
 
   function skipPool(state, type) {
+    if (state.marketRewards) return MARKET_SKIP_POOLS[type];
     return (state.stationTactics ? UPDATED_SKIP_POOLS : SKIP_POOLS)[type];
   }
 
@@ -483,6 +562,16 @@
     } else if (definition.kind === 'seal') {
       const plain = state.deck.filter(card => !hasEnchantment(card));
       if (plain.length >= definition.amount) reward = skipRewardInfo(id, { cards: shuffle(rng, plain).slice(0, definition.amount) });
+    } else if (definition.kind === 'giftPack') {
+      if (canReserveMarketReward(state) && packPool(state, PACKS['pack-fog']).length >= PACK_CHOICE_COUNT) reward = skipRewardInfo(id);
+    } else if (definition.kind === 'recruitFamily') {
+      if (canReserveMarketReward(state) && !challengeFor(state)?.banCompanions) {
+        const candidates = Object.values(COMPANIONS).filter(card => card.family !== 'utility' && !state.companions.includes(card.id));
+        const families = [...new Set(candidates.map(card => card.family))];
+        const preferred = families.filter(family => preferredCompanionFamilies(state).has(family));
+        const available = preferred.length ? preferred : families;
+        if (available.length) reward = skipRewardInfo(id, { family: available[random(rng, available.length)] });
+      }
     } else {
       reward = skipRewardInfo(id);
     }
@@ -491,18 +580,23 @@
     return reward;
   }
 
-  function queuedSkipReward({ id, amount }) {
-    return skipRewardInfo(id, { amount: amount ?? LEGACY_SKIP_AMOUNTS[id] });
+  function canReserveMarketReward(state) {
+    return stageOptions(state, state.round + 3).length > 0;
+  }
+
+  function queuedSkipReward({ id, amount, family }) {
+    return skipRewardInfo(id, { amount: amount ?? LEGACY_SKIP_AMOUNTS[id], family });
   }
 
   function pendingSkipRewards(state) {
     if (!state?.skipRewards) return [];
-    const { queued, firstBase, steadyBase, marketRerolls, hireCredit, bounty } = state.skipRewards;
+    const { queued, firstBase, steadyBase, marketRerolls, hireCredit, bounty, giftPack, recruitFamily } = state.skipRewards;
     const rewards = queued.map(queuedSkipReward);
     for (const [id, amount] of [['first-base', firstBase], ['steady-fire', steadyBase], ['market-coupon', marketRerolls],
-      ['hire-credit', hireCredit], ['terminus-bounty', bounty]]) {
+      ['hire-credit', hireCredit], ['terminus-bounty', bounty], ['free-workshop', giftPack]]) {
       if (amount) rewards.push(skipRewardInfo(id, { amount }));
     }
+    if (recruitFamily) rewards.push(skipRewardInfo('crew-recruit', { family: recruitFamily }));
     return rewards;
   }
 
@@ -524,7 +618,7 @@
       for (const card of state.deck) if (reward.cardIds.includes(card.id)) card.seal = true;
       appendSkipTrace(state, reward, 0, reward.amount, '张');
     } else {
-      state.skipRewards.queued.push({ id: reward.id, stageId, amount: reward.amount });
+      state.skipRewards.queued.push({ id: reward.id, stageId, amount: reward.amount, ...(reward.family && { family: reward.family }) });
     }
   }
 
@@ -544,7 +638,9 @@
         appendSkipTrace(state, reward, before, state.swapsLeft, '次');
       } else if (reward.kind === 'base') {
         state.skipRewards.firstBase += reward.amount;
-      } else if (['steadyBase', 'marketRerolls', 'hireCredit', 'bounty'].includes(reward.kind)) {
+      } else if (reward.kind === 'recruitFamily') {
+        state.skipRewards.recruitFamily = reward.family;
+      } else if (['steadyBase', 'marketRerolls', 'hireCredit', 'bounty', 'giftPack'].includes(reward.kind)) {
         state.skipRewards[reward.kind] = reward.amount;
       }
     }
@@ -595,13 +691,16 @@
   }
 
   // Only inputs read by preview are retained. The rest of the deck, market and run are unnecessary.
-  function captureComparison(state, cards) {
+  function captureComparison(state, cards, luckKey) {
     const { id, rules, hands, target } = state.stage;
     return {
       version: COMPARISON_VERSION,
       buildRules: BUILD_RULES_VERSION,
       singleEnchantment: true,
       simpleStations: true,
+      hiddenHands: true,
+      ...(luckKey !== undefined && { luckKey }),
+      ...(state.terminalRules && { terminalRules: state.terminalRules }),
       stage: { id, rules, hands, target },
       mode: state.mode,
       stationTactics: state.stationTactics === true,
@@ -612,6 +711,7 @@
       cards: cards.map(card => ({ ...card })),
       keptCards: keptAfterSelection(state, cards).map(card => ({ ...card })),
       companions: state.companions.slice(),
+      ...(hasPass(state, 'hand-size') && { passes: ['pass-coach'] }),
       companionGrowth: { ...state.companionGrowth },
       companionUsed: { ...state.companionUsed },
       searchedCardId: state.searchedCardId ?? null,
@@ -624,6 +724,7 @@
       swapsLeft: state.swapsLeft,
       swapsUsed: state.swapsUsed,
       drawLeft: state.draw.length,
+      deckSize: state.deck.length,
       skipRewards: { extraPlays: state.skipRewards.extraPlays, firstBase: state.skipRewards.firstBase, steadyBase: state.skipRewards.steadyBase },
       pendingTrace: state.pendingTrace.map(step => ({ ...step })),
     };
@@ -632,7 +733,7 @@
   function comparisonContext(state, ids) {
     if (!state) return null;
     const cards = selectedCards(state, ids);
-    return cards ? captureComparison(state, cards) : null;
+    return cards && !terminalPlayRestriction(state, ids) ? captureComparison(state, cards) : null;
   }
 
   function compare(snapshot, options = {}) {
@@ -655,6 +756,8 @@
     return preview(state, snapshot.cards.map(card => card.id), {
       legacyPairSeal: snapshot.singleEnchantment !== true,
       legacyStationBonuses: snapshot.simpleStations !== true,
+      hiddenHands: snapshot.hiddenHands === true,
+      luckKey: snapshot.luckKey,
     });
   }
 
@@ -662,7 +765,7 @@
     return Array.isArray(selected) && new Set(selected).size === selected.length && selected.every(id => original.includes(id));
   }
 
-  function classifyHand(cards, suitCounts = CARD_SUITS.map(suit => cards.filter(card => card.suit === suit).length)) {
+  function classifyHand(cards, suitCounts = CARD_SUITS.map(suit => cards.filter(card => card.suit === suit).length), hiddenHands = true) {
     const ranks = new Map();
     for (const card of cards) ranks.set(card.rank, (ranks.get(card.rank) || 0) + 1);
     const counts = [...ranks.values()].sort((a, b) => b - a);
@@ -672,6 +775,8 @@
     const straight = numbers.length === 5 && (numbers[4] - numbers[0] === 4 || wheel);
     const result = (id, scoringCards = cards) => ({ hand: HAND_BY_ID[id], scoringCards });
     const matching = count => cards.filter(card => ranks.get(card.rank) === count);
+    if (hiddenHands && counts[0] === 5) return result(flush ? 'flushFive' : 'five');
+    if (hiddenHands && flush && counts[0] === 3 && counts[1] === 2) return result('flushHouse');
     if (straight && flush) return result('straightFlush');
     if (counts[0] >= 4) return result('four', matching(counts[0]).slice(0, 4));
     if (counts[0] === 3 && counts[1] === 2) return result('fullHouse');
@@ -680,6 +785,11 @@
     if (counts[0] === 3) return result('three', matching(3));
     if (counts[0] === 2) return result(counts[1] === 2 ? 'twoPair' : 'pair', matching(2));
     return result('high', [cards.reduce((highest, card) => card.rank > highest.rank ? card : highest)]);
+  }
+
+  function handDiscovered(state, id) {
+    const hand = HAND_BY_ID[id];
+    return Boolean(hand && (!hand.hidden || state?.settlements?.some(entry => entry.handName === hand.name)));
   }
 
   function traceStep(kind, label, detail, source, before, after, unit = '分', status = 'applied') {
@@ -691,26 +801,30 @@
     const [group, id, member] = reference.split('.');
     let file = 'engine.js';
     let code;
-    if (group === 'COMPANIONS' && ['points', 'grow', 'seek', 'seekCard', 'special'].includes(member) && knownId(COMPANIONS, id)) {
+    if (group === 'COMPANIONS' && ['points', 'grow', 'seek', 'seekCard', 'special', 'onScore', 'repeatCard', 'surge', 'chance'].includes(member) && knownId(COMPANIONS, id)) {
       const companion = companionBalance(id, comparisonVersion);
-      file = member === 'seekCard' || companion.mechanic ? 'rabbits.js' : 'rabbits-roster.js';
+      if (!companion) return null;
+      file = companion.crewTest ? 'crew-rebuild.js' : member === 'seekCard' || companion.mechanic ? 'rabbits.js'
+        : comparisonVersion <= PRE_PLAYED_COMPARISON ? 'rabbits-roster.js' : 'played-balance.js';
       if (member === 'special' && companion.special === 'pairRefund') {
         file = 'engine.js';
         code = companionUtility.toString();
       } else if (member === 'special' && companion.special) code = companion.sourceCode;
+      else if (member === 'chance' && companion.chance) code = `${companion.sourceCode}\n\n${rollCompanionChance.toString()}`;
       else if (typeof companion[member] === 'function') code = member === 'seekCard' ? companion.seekCard.toString() : companion.sourceCode;
     } else if (group === 'SETS' && (member === 'tier2' || member === 'tier3') && knownId(SETS, id)) {
-      const tier = SETS[id].tiers.find(candidate => `tier${candidate.pieces}` === member);
+      const catalog = comparisonVersion <= PRE_PLAYED_COMPARISON ? PRE_PLAYED_SETS : comparisonVersion <= VARIETY_COMPARISON ? VARIETY_SETS : SETS;
+      const tier = catalog[id]?.tiers.find(candidate => `tier${candidate.pieces}` === member);
       file = 'synergy.js';
-      code = tier?.amount.toString();
+      code = tier?.sourceCode ?? tier?.amount.toString();
     } else if ((group === 'MARKS' || group === 'FINISHES') && member === 'amount') {
-      const table = group === 'MARKS' ? MARKS : FINISHES;
       file = 'expansion.js';
-      code = Object.hasOwn(table, id) ? table[id].amount.toString() : null;
-    } else if (['STAGE_BY_ID', 'BLIND_BY_ID', 'ENDLESS_BY_ID', 'TERMINAL_TACTICS'].includes(group) && member === 'points') {
-      const table = { STAGE_BY_ID, BLIND_BY_ID, ENDLESS_BY_ID, TERMINAL_TACTICS }[group];
+      const catalog = group === 'MARKS' ? MARKS : FINISHES;
+      if (knownId(catalog, id)) code = catalog[id].amount.toString();
+    } else if (['STAGE_BY_ID', 'BLIND_BY_ID', 'ENDLESS_BY_ID', 'TERMINAL_TACTICS', 'TERMINAL_RULES_V2'].includes(group) && member === 'points') {
+      const table = { STAGE_BY_ID, BLIND_BY_ID, ENDLESS_BY_ID, TERMINAL_TACTICS, TERMINAL_RULES_V2 }[group];
       if (group !== 'STAGE_BY_ID') file = 'expansion.js';
-      code = Object.hasOwn(table, id) ? table[id].points?.toString() : null;
+      code = Object.hasOwn(table, id) ? table[id].sourceCode ?? table[id].points?.toString() : null;
     } else if (group === 'HAND_BY_ID' && Object.hasOwn(HAND_BY_ID, id) && (member === 'base' || member === 'factor')) {
       code = `${member}: ${HAND_BY_ID[id][member]}`;
     } else if (group === 'PLANETS' && (member === 'base' || member === 'factor') && Object.hasOwn(PLANETS, id)) {
@@ -721,13 +835,13 @@
       if (kind === 'base' || kind === 'steadyBase') {
         code = preview.toString().split('\n').filter(line => line.includes('skipRewards?.firstBase') || line.includes('skipRewards?.steadyBase') ||
           line.includes("addEffect('skipBonus'")).map(line => line.trim()).join('\n');
-      } else if (kind === 'marketRerolls' || kind === 'hireCredit' || kind === 'bounty') {
-        code = { marketRerolls: rerollShop, hireCredit: buy, bounty: stagePayout }[kind].toString();
+      } else if (['marketRerolls', 'hireCredit', 'bounty', 'giftPack', 'recruitFamily'].includes(kind)) {
+        code = { marketRerolls: rerollShop, hireCredit: buy, bounty: stagePayout, giftPack: buy, recruitFamily: openShop }[kind].toString();
       } else {
         code = ['coins', 'planet', 'seal'].includes(kind) ? grantSkipReward.toString() : activateSkipRewards.toString();
       }
-    } else if (group === 'useFortune' && Object.hasOwn(FORTUNE_INVENTORY, id)) {
-      code = fortuneTargetCount(id) ? applyCardFortune.toString() : useFortune.toString();
+    } else if (group === 'useFortune' && fortuneCard(id)) {
+      code = fortuneTargetCount(id) ? applyCardFortune.toString() : applyFortune.toString();
     } else if (reference === 'ruleFor') {
       code = ruleFor.toString();
     } else if (reference === 'compare') {
@@ -753,8 +867,10 @@
     if (state.companions.length < 2) return [];
     const context = { ...strategy, activeCompanions };
     const contributions = [];
-    for (const set of SET_LIST) {
-      const { pieces } = setProgress(state, set.id);
+    const setList = state.comparisonVersion <= PRE_PLAYED_COMPARISON ? PRE_PLAYED_SET_LIST
+      : state.comparisonVersion <= VARIETY_COMPARISON ? VARIETY_SET_LIST : SET_LIST;
+    for (const set of setList) {
+      const pieces = set.pieces.companion.filter(id => state.companions.includes(id)).length;
       for (const tier of set.tiers) {
         if (pieces < tier.pieces || setTierVersion(state.companions, set, tier) > (state.comparisonVersion ?? COMPARISON_VERSION)) continue;
         contributions.push({ lane: tier.lane, label: set.name, detail: tier.description,
@@ -823,6 +939,19 @@
     return actions;
   }
 
+  function mixSeed(value) {
+    value = Math.imul(value ^ (value >>> 16), 0x85ebca6b);
+    value = Math.imul(value ^ (value >>> 13), 0xc2b2ae35);
+    return (value ^ (value >>> 16)) >>> 0;
+  }
+
+  function rollCompanionChance(luckKey, id, cardId, replayIndex, chance, rebuild) {
+    const value = seedNumber(JSON.stringify(['companion-luck', luckKey, id, cardId ?? null, replayIndex]));
+    if (!rebuild) return random({ rng: value }, 100) < chance;
+    // Mix adjacent card IDs and repeat indices before converting the unsigned roll to a rate.
+    return mixSeed(value) / 0x100000000 * 100 < chance;
+  }
+
   function preview(state, ids, options) {
     const cards = selectedCards(state, ids);
     if (!cards) return null;
@@ -830,15 +959,37 @@
     const suitNames = Object.keys(SUITS);
     const suitCounts = suitNames.map(suit => cards.filter(card => card.suit === suit).length);
     const colors = new Set(cards.map(card => SUITS[card.suit].red));
-    const { hand, scoringCards } = classifyHand(cards, suitCounts);
+    const { hand, scoringCards } = classifyHand(cards, suitCounts, options?.hiddenHands !== false);
     const changed = state.lastHand !== null && state.lastHand !== hand.id;
     const firstHand = state.handsLeft === state.stage.hands;
-    const context = { cards, colors, suitCounts, changed, firstHand };
+    const context = { cards, colors, suitCounts, changed, firstHand, scoringCards };
     const stage = activeStage(state);
+    const tactic = terminalTactic(state, stage);
+    const restriction = terminalPlayProblem(state, cards, hand, tactic);
+    if (restriction) return { hand, cards, scoringCards, restriction, trace: [] };
     const trace = state.pendingTrace.map(step => ({ ...step }));
     const effects = [];
+    const rebuild = (state.comparisonVersion ?? COMPARISON_VERSION) > VARIETY_COMPARISON;
     let points = 0;
     let factor = hand.factor;
+    let hasChance = false;
+    let luckHits = 0;
+
+    function companionChance(companion, context, value, replayIndex = 0) {
+      const { id, name, chance, chanceTest } = companion;
+      if (!chance || !value) return { amount: value };
+      if (chanceTest && !chanceTest(context)) return { amount: 0 };
+      hasChance = true;
+      const cardId = context.card?.id;
+      const unknown = options?.luckKey === undefined;
+      const hit = !unknown && rollCompanionChance(options.luckKey, id, cardId, replayIndex, chance, rebuild);
+      if (hit) luckHits++;
+      const detail = unknown ? `${chance}% 概率 · 待判定` : hit ? `${chance}% 概率 · 命中` : `${chance}% 概率 · 未命中`;
+      const step = traceStep('companionLuck', name, detail, `COMPANIONS.${id}.chance`, 0, Number(hit), '次',
+        unknown ? 'pending' : hit ? 'applied' : 'skipped');
+      if (cardId) step.cardId = cardId;
+      return { amount: hit ? value : 0, luck: step };
+    }
 
     function add(kind, label, detail, source, amount, cardId) {
       const before = points;
@@ -873,11 +1024,82 @@
 
     const scoring = new Set(scoringCards);
     const keptCards = keptAfterSelection(state, cards);
-    const scoringRedCount = scoringCards.filter(card => SUITS[card.suit].red).length;
-    const cardEffects = [];
+    const coinMarks = [];
+    let finishTimes;
+    const crew = state.companions.map(id => companionBalance(id, state.comparisonVersion));
+    const cardCrew = crew.filter(companion => companion.onScore || companion.repeatCard);
+    const cardTriggered = new Set();
     let cardPoints = 0;
     let cardReplays = 0;
-    let activeBrakes = 0;
+    let sealReplays = 0;
+
+    function addCardPoints(card, name) {
+      const pointsForCard = rankPoints(card.rank);
+      add('card', name, `这张计分牌贡献 ${pointsForCard} 点。`, 'preview.cardPoints', pointsForCard, card.id);
+      cardPoints += pointsForCard;
+    }
+
+    function scoreCard({ card, name, enchantment, replayIndex = 0 }) {
+      const replay = replayIndex > 0;
+      const replays = [];
+      addCardPoints(card, name);
+      if (card.seal) addEffect('seal', `${name} · 灯印`, '本牌每次计分时，底分 +11。', 'preview.seals', 11, card.id);
+      if (enchantment) {
+        const { effect, group } = enchantment;
+        const amount = effect.amount();
+        const label = `${name} · ${effect.name}`;
+        const source = `${group}.${effect.id}.amount`;
+        const contribution = { label, detail: effect.description, source, amount, cardId: card.id };
+        if (effect.lane === 'repeat') {
+          if (!replay) replays.push(contribution);
+        } else if (effect.lane === 'base') {
+          addEffect('markBase', label, effect.description, source, amount, card.id);
+        } else if (effect.lane === 'factor') {
+          const before = factor;
+          factor += amount;
+          trace.push({ ...traceStep('markFactor', label, effect.description, source, before, factor, '倍'), cardId: card.id });
+        } else if (effect.lane === 'coins') {
+          coinMarks.push(contribution);
+        } else if (effect.lane === 'times') {
+          finishTimes ??= contribution;
+        }
+      }
+      const clock = { ...context, card, hand, replay, planetLevel, lastHand: state.lastHand, handsLeft: state.handsLeft,
+        swapsUsed: state.swapsUsed, coins: state.coins, deckSize: state.deck?.length ?? state.deckSize };
+      let sealReplay;
+      for (const companion of cardCrew) {
+        const { id, name: label, description: detail, onScore, repeatCard } = companion;
+        const { amount, luck } = companionChance(companion, clock, onScore?.(clock), replayIndex);
+        if (luck) trace.push(luck);
+        if (amount) {
+          cardTriggered.add(id);
+          const source = `COMPANIONS.${id}.onScore`;
+          if (companion.lane === 'base') addEffect('companion', label, detail, source, amount, card.id);
+          else {
+            const before = factor;
+            factor += amount;
+            trace.push({ ...traceStep('companionFactor', label, detail, source, before, factor, '倍'), operation: 'add', cardId: card.id });
+          }
+        }
+        const repeats = !replay && repeatCard?.(clock);
+        if (repeats) {
+          const request = { label, detail, source: `COMPANIONS.${id}.repeatCard`, amount: repeats };
+          if (card.seal && (state.comparisonVersion ?? COMPARISON_VERSION) > GROUP_COMPARISON) {
+            const priority = companion.sealReplayPriority ?? 1;
+            if (!sealReplay || priority > sealReplay.priority) sealReplay = { ...request, id, priority };
+          } else {
+            cardTriggered.add(id);
+            replays.push(request);
+          }
+        }
+      }
+      if (sealReplay) {
+        cardTriggered.add(sealReplay.id);
+        replays.push(sealReplay);
+      }
+      return replays;
+    }
+
     for (const card of cards) {
       const name = `${SUITS[card.suit].label} ${rankLabel(card.rank)}`;
       if (!scoring.has(card)) {
@@ -886,86 +1108,59 @@
         add('cardSkipped', name, detail, 'classifyHand', 0, card.id);
         continue;
       }
-      const pointsForCard = rankPoints(card.rank);
-      add('card', name, `这张计分牌贡献 ${pointsForCard} 点。`, 'preview.cardPoints', pointsForCard, card.id);
-      cardPoints += pointsForCard;
-      if (card.seal) addEffect('seal', `${name} · 灯印`, '本牌每次计分时，底分 +11。', 'preview.seals', 11, card.id);
-
-      const entries = [MARKS[card.mark], FINISHES[card.finish]].filter(Boolean);
-      const cardContext = { card, cards: scoringCards, changed, firstHand, hand,
-        redCount: scoringRedCount, blackCount: scoringCards.length - scoringRedCount };
-      for (const effect of entries) {
-        const amount = effect.amount(cardContext);
-        const label = `${name} · ${effect.name}`;
-        const group = effect.id === card.mark ? 'MARKS' : 'FINISHES';
-        const source = `${group}.${effect.id}.amount`;
-        if (effect.lane === 'repeat') {
-          trace.push({ ...traceStep('cardReplay', label, effect.description, source, 0, amount, '次', amount ? 'applied' : 'skipped'), cardId: card.id });
-          if (amount) {
-            cardReplays += amount;
-            add('card', name, `这张计分牌贡献 ${pointsForCard} 点。`, 'preview.cardPoints', pointsForCard, card.id);
-            cardPoints += pointsForCard;
-          }
-        } else if (effect.lane === 'heldFactor') {
-          // This finish is checked in the retained hand after all played cards.
-          trace.push({ ...traceStep('finishHeldFactor', label, effect.description, source, factor, factor, '倍', 'skipped'), cardId: card.id });
-        } else if (effect.lane === 'base') {
-          addEffect(group === 'MARKS' ? 'markBase' : 'finishBase', label, effect.description, source, amount, card.id);
-        } else if (effect.lane === 'factor') {
-          const before = factor;
-          factor += amount;
-          trace.push({ ...traceStep('finishFactor', label, effect.description, source, before, factor, '倍', amount ? 'applied' : 'skipped'), cardId: card.id });
-        } else {
-          cardEffects.push({ effect, amount, label, source, cardId: card.id });
+      const effect = card.mark ? MARKS[card.mark] : FINISHES[card.finish];
+      const enchantment = effect && { effect, group: card.mark ? 'MARKS' : 'FINISHES' };
+      const play = { card, name, enchantment };
+      let replayIndex = 0;
+      for (const { label, detail, source, amount } of scoreCard(play)) {
+        trace.push({ ...traceStep('cardReplay', label, detail, source, 0, amount, '次', amount ? 'applied' : 'skipped'), cardId: card.id });
+        for (let pass = 0; pass < amount; pass++) {
+          cardReplays++;
+          if (card.seal) sealReplays++;
+          scoreCard({ ...play, replayIndex: ++replayIndex });
         }
       }
     }
-    for (const card of keptCards) {
-      const effect = FINISHES[card.finish];
-      if (effect?.lane !== 'heldFactor') continue;
-      const amount = effect.amount({ card, cards: keptCards });
-      const before = factor;
-      factor += amount;
-      if (amount && card.finish === 'brake-shoe') activeBrakes++;
-      const label = `${SUITS[card.suit].label} ${rankLabel(card.rank)} · ${effect.name}`;
-      trace.push({ ...traceStep('finishHeldFactor', label, effect.description, `FINISHES.${effect.id}.amount`, before, factor, '倍',
-        amount ? 'applied' : 'skipped'), cardId: card.id });
-    }
     const seals = scoringCards.filter(card => card.seal).length;
-    const bell = stage.clock ? ruleFor(state) : null;
+    const bell = stage.clock && !tactic ? ruleFor(state) : null;
     const bellMatched = bell !== null && cards.length === bell.cardCount;
     const redCount = suitCounts[1] + suitCounts[3];
     const strategy = {
       ...context, rankPoints, hasEnchantment,
-      keptCards, scoringCards, activeBrakes, cardReplays,
+      keptCards, cardReplays, sealReplays,
       searchedScoring: state.searchedCardId != null && scoringCards.some(card => card.id === state.searchedCardId),
       suitCounts: Object.fromEntries(suitNames.map((suit, index) => [suit, suitCounts[index]])),
       hand, redCount, blackCount: cards.length - redCount, lastHand: state.lastHand,
       firstHand, handsLeft: state.handsLeft, swapsLeft: state.swapsLeft, swapsUsed: state.swapsUsed,
       planetLevel, stationPlays: state.stage.hands - state.handsLeft,
       round: state.round, currentScore: state.score, target: state.stage.target, coins: state.coins,
+      deckSize: state.deck?.length ?? state.deckSize,
       companionCount: state.companions.length, seals,
-      atBellTower: Boolean(stage.clock || stage.id === 'gate'), bellMatched, bellCardCount: bell?.cardCount ?? null, cardPoints,
+      atBellTower: Boolean(bell || stage.id === 'gate'), bellMatched, bellCardCount: bell?.cardCount ?? null, cardPoints,
     };
     const companionGrowth = { ...state.companionGrowth };
     const growthSteps = [];
     let leftScored = false;
-    const companions = state.companions.map((id, index) => {
-      const { lane, name: label, description: detail, points: evaluate, grow, growthCap = 0, mechanic } = companionBalance(id, state.comparisonVersion);
+    const companions = crew.flatMap((companion, index) => {
+      if (companion.onScore || companion.repeatCard) return [];
+      const { id, lane, name: label, description: detail, points: evaluate, grow, growthCap = 0, mechanic, surge } = companion;
       const growth = companionGrowth[id] ?? 0;
-      const companionContext = { ...strategy, growth, leftScored };
-      const amount = evaluate(companionContext);
-      const triggeredBy = amount && leftScored && mechanic?.startsWith('relay') ? state.companions[index - 1] : null;
+      const companionContext = { ...strategy, growth, leftScored, luckHits };
+      const { amount, luck } = companionChance(companion, companionContext, evaluate(companionContext));
+      if (rebuild && luck) trace.push(luck);
+      const triggeredBy = amount && leftScored && mechanic?.startsWith('relay') ? crew[index - 1]?.id : null;
       leftScored = lane === 'times' ? amount > 1 : ['base', 'factor', 'final'].includes(lane) && amount > 0;
       if (grow) {
         const after = Math.min(growthCap, growth + grow(companionContext));
         if (after > growth) companionGrowth[id] = after;
         growthSteps.push(traceStep('companionGrowth', label, detail, `COMPANIONS.${id}.grow`, growth, after, '次', after > growth ? 'pending' : 'skipped'));
       }
-      return { id, lane, label, detail, source: `COMPANIONS.${id}.points`, amount, triggeredBy };
+      const contribution = { id, lane, label, detail, source: `COMPANIONS.${id}.points`, amount, triggeredBy, luck: rebuild ? null : luck };
+      return surge ? [contribution, { id, lane: 'times', label, detail, source: `COMPANIONS.${id}.surge`, amount: surge(companionContext) }] : [contribution];
     });
-    const activeCompanions = new Set(companions.filter(({ lane, amount }) => lane !== 'redraw' && amount > 0).map(({ id }) => id));
-    for (const { label, detail, source, amount, triggeredBy } of companions.filter(({ lane }) => lane === 'base')) {
+    const activeCompanions = new Set([...cardTriggered, ...companions.filter(({ lane, amount }) => lane !== 'redraw' && amount > 0).map(({ id }) => id)]);
+    for (const { label, detail, source, amount, triggeredBy, luck } of companions.filter(({ lane }) => lane === 'base')) {
+      if (luck) trace.push(luck);
       const step = addEffect('companion', label, detail, source, amount);
       if (triggeredBy) step.triggeredBy = triggeredBy;
     }
@@ -976,21 +1171,22 @@
       addEffect('skipBonus', reward.name, reward.detail, `SKIP_REWARDS.${id}`, amount);
     }
 
-    const tactic = terminalTactic(state, stage);
     const stationRule = tactic ?? stage;
     if (stationRule.points && (usesStationRule(stage) || options?.legacyStationBonuses)) {
-      const stageSource = tactic ? 'TERMINAL_TACTICS' : stage.templateId ? 'ENDLESS_BY_ID' : stage.blindType ? 'BLIND_BY_ID' : 'STAGE_BY_ID';
+      const stageSource = tactic?.kind ? 'TERMINAL_RULES_V2' : tactic ? 'TERMINAL_TACTICS'
+        : stage.templateId ? 'ENDLESS_BY_ID' : stage.blindType ? 'BLIND_BY_ID' : 'STAGE_BY_ID';
       addEffect('stage', stage.name, stationRule.ruleLabel, `${stageSource}.${stage.templateId || stage.id}.points`, stationRule.points(context));
     } else if (bell?.cardCount) {
       addEffect('bell', '钟声', `本手钟声要求 ${bell.cardCount} 张牌，实际打出 ${cards.length} 张。`, 'ruleFor', bellMatched ? bell.bonus : 0);
     }
-    const sets = setContributions(state, strategy, activeCompanions);
+    const sets = setContributions(state, { ...strategy, luckHits }, activeCompanions);
     for (const { label, detail, source, amount } of sets.filter(entry => entry.lane === 'base')) {
       addEffect('setBase', label, detail, source, amount);
     }
     const bonus = points - base - cardPoints;
 
-    for (const { lane, label, detail, source, amount, triggeredBy } of companions.filter(({ lane }) => lane === 'factor' || lane === 'times')) {
+    for (const { lane, label, detail, source, amount, triggeredBy, luck } of companions.filter(({ lane }) => lane === 'factor' || lane === 'times')) {
+      if (luck) trace.push(luck);
       const before = factor;
       const operation = lane === 'times' ? 'multiply' : 'add';
       if (amount) factor = lane === 'times' ? factor * amount : factor + amount;
@@ -1009,15 +1205,17 @@
       if (amount > 1) factor *= amount;
       trace.push({ ...traceStep('setTimes', label, detail, source, before, factor, '倍', amount > 1 ? 'applied' : 'skipped'), operation: 'multiply' });
     }
+    if (finishTimes) {
+      const { label, detail, source, amount, cardId } = finishTimes;
+      const before = factor;
+      factor *= amount;
+      trace.push({ ...traceStep('finishTimes', label, detail, source, before, factor, '倍'), operation: 'multiply', cardId });
+    }
     const product = points * factor;
     trace.push(traceStep('multiply', '牌型倍率', `计分底数乘以 ${factor}。`, 'preview.product', points, product));
     let finalPoints = product;
-    for (const { effect, amount, label, source, cardId } of cardEffects.filter(entry => entry.effect.lane === 'final')) {
-      const before = finalPoints;
-      finalPoints += amount;
-      trace.push({ ...traceStep('finishFinal', label, effect.description, source, before, finalPoints, '分', amount ? 'applied' : 'skipped'), cardId });
-    }
-    for (const { label, detail, source, amount } of companions.filter(({ lane }) => lane === 'final')) {
+    for (const { label, detail, source, amount, luck } of companions.filter(({ lane }) => lane === 'final')) {
+      if (luck) trace.push(luck);
       const before = finalPoints;
       finalPoints += amount;
       trace.push(traceStep('companionFinal', label, detail, source, before, finalPoints, '分', amount ? 'applied' : 'skipped'));
@@ -1031,12 +1229,13 @@
     const score = Math.max(0, finalPoints);
     if (score !== finalPoints) trace.push(traceStep('scoreFloor', '最低得分', '一手牌的最低得分是 0 分。', 'preview.scoreFloor', finalPoints, score));
     let coinsAfter = state.coins;
-    for (const { effect, amount, label, source, cardId } of cardEffects.filter(entry => entry.effect.lane === 'coins')) {
+    for (const { detail, amount, label, source, cardId } of coinMarks) {
       const before = coinsAfter;
       coinsAfter += amount;
-      trace.push({ ...traceStep('markCoins', label, effect.description, source, before, coinsAfter, '枚', amount ? 'applied' : 'skipped'), cardId });
+      trace.push({ ...traceStep('markCoins', label, detail, source, before, coinsAfter, '枚'), cardId });
     }
-    for (const { label, detail, source, amount } of companions.filter(({ lane }) => lane === 'coins')) {
+    for (const { label, detail, source, amount, luck } of companions.filter(({ lane }) => lane === 'coins')) {
+      if (luck) trace.push(luck);
       const before = coinsAfter;
       coinsAfter += amount;
       trace.push(traceStep('companionCoins', label, detail, source, before, coinsAfter, '枚', amount ? 'applied' : 'skipped'));
@@ -1053,7 +1252,7 @@
     trace.push(traceStep('stageTotal', '本站累计得分', `本手得 ${score} 分，本站目标为 ${state.stage.target} 分。`, 'preview.stageTotal', state.score, stageTotal, '分', 'pending'));
 
     return { hand, score, base, cardPoints, bonus, factor, finalBonus, effects, cards, scoringCards, trace, stageTotal,
-      coinGain, coinsAfter, companionGrowth, companionActions, floorApplied: score !== finalPoints };
+      coinGain, coinsAfter, companionGrowth, companionActions, floorApplied: score !== finalPoints, ...(hasChance && { hasChance }) };
   }
 
   function commitCards(state, cards) {
@@ -1074,65 +1273,122 @@
 
   function consumableAllowed(state, card) {
     const { type, value } = card.effect;
-    if (type === 'planet') return (state.planetLevels[value] || 0) < planetUpgradeLimit(state);
+    if (type === 'planet') return handDiscovered(state, value) && (state.planetLevels[value] || 0) < planetUpgradeLimit(state);
     if (type === 'swap') return (challengeFor(state)?.swapLimit ?? MAX_SWAPS) > 2;
     if (type === 'remove') return state.deck.length > MIN_DECK_SIZE;
     return true;
   }
 
-  function packPool(state, pack) {
+  function ticketRole(card) {
+    if (['seal', 'mark', 'finish'].includes(card.effect.type)) return 'enchant';
+    if (FACE_FORTUNES.has(card.effect.type)) return 'edit';
+    return 'utility';
+  }
+
+  function fitsDeck(state, card) {
+    return !card.target || card.target === 'none' || state.deck.some(face => canTargetFortune(state, card, face.id, [], state.deck));
+  }
+
+  function packPool(state, pack, stockVersion = PACK_STOCK_VERSION) {
     if (pack.pool === 'companion') {
       const stocked = new Set(shelfCompanions(state.offers));
       return Object.values(COMPANIONS).filter(card => companionInMode(state.mode, card) &&
         !state.companions.includes(card.id) && !stocked.has(card.id));
     }
     const pool = pack.pool === 'planet' ? PLANETS : pack.pool === 'fortune' ? FORTUNES : FORTUNE_INVENTORY;
-    return Object.values(pool).filter(card => consumableAllowed(state, card));
+    const sample = stockVersion >= PACK_STOCK_VERSION ? sampleWorkshopCards(state) : null;
+    return Object.values(pool).filter(card => consumableAllowed(state, card) &&
+      (stockVersion === PRE_DECKBUILD_PACK_STOCK ? card.effect.type !== 'suit-set' : !card.legacy) &&
+      (!sample || (fortuneTargetCount(card.id)
+        ? sample.some(face => canTargetFortune(state, card, face.id, [], sample))
+        : canApplyFortune(state, card))));
   }
 
   function hasPackSpace(state, pack) {
     if (pack.pool === 'playing') {
-      return state.deck.length < MAX_DECK_SIZE && !state.deck.some(card => packedCardRound(card.id) === state.round);
+      return !state.deck.some(card => packedCardRound(card.id) === state.round) &&
+        (state.deck.length < MAX_DECK_SIZE || state.deck.some(card => !hasEnchantment(card)));
     }
     if (pack.pool === 'companion') return !challengeFor(state)?.banCompanions && state.companions.length < MAX_COMPANIONS;
-    return state.fortunes.length < MAX_FORTUNES || pack.pool === 'fortune' || pack.pool === 'planet';
+    return true;
   }
 
-  function playingPackCards(state, pack) {
-    return shuffle(marketRng(state, pack.id), buildDeck()).slice(0, PACK_CHOICE_COUNT).map((card, index) => ({
-      ...card, id: `pack-card-${state.round}-${index + 1}`,
-    }));
+  function deckAffinity(state) {
+    const { ranks, suits, total } = deckComposition(state);
+    const rankVotes = new Map(STARTING_RANKS.map(rank => [rank, 0]));
+    const suitVotes = new Map(CARD_SUITS.map(suit => [suit, 0]));
+    for (const entry of state.settlements.slice(-6)) {
+      const cards = entry.scoringCards || entry.cards;
+      if (['flush', 'straightFlush', 'flushHouse', 'flushFive'].some(id => entry.handName === HAND_BY_ID[id].name)) {
+        const suit = cards[0]?.suit;
+        if (suit) suitVotes.set(suit, suitVotes.get(suit) + 1);
+      }
+      if (cards.length > 1 && entry.handName !== HAND_BY_ID.flush.name && entry.handName !== HAND_BY_ID.straightFlush.name) {
+        const counts = new Map();
+        for (const { rank } of cards) counts.set(rank, (counts.get(rank) || 0) + 1);
+        for (const [rank, copies] of counts) {
+          if (copies > 1) rankVotes.set(rank, rankVotes.get(rank) + copies - 1);
+        }
+      }
+    }
+    const suitFloor = Math.max(Math.floor(total / CARD_SUITS.length), Object.values(suits).sort((a, b) => b - a)[1] + 1);
+    const rankScores = new Map(STARTING_RANKS.map(rank => [rank, 3 * Math.max(0, ranks[rank] - 4) + Math.min(6, rankVotes.get(rank))]));
+    const suitScores = new Map(CARD_SUITS.map(suit => [suit, Math.max(0, suits[suit] - suitFloor) + Math.min(6, 2 * suitVotes.get(suit))]));
+    return { rankScores, suitScores };
   }
 
-  function packChoices(state, pack, { includeFaceFortunes = true, stockVersion = PACK_STOCK_VERSION } = {}) {
-    if (pack.pool === 'playing') return playingPackCards(state, pack).map(card => card.id);
-    const legacy = stockVersion === 1;
-    const eligible = packPool(state, pack);
-    const stock = eligible.filter(card => {
-      const type = card.effect?.type;
-      if (stockVersion < 3 && pack.pool === 'companion' && workshopBuildFor(card.id)) return false;
-      if (!includeFaceFortunes && FACE_FORTUNES.has(type)) return false;
-      const lane = type === 'finish' && FINISHES[card.effect.value]?.lane;
-      return !legacy || (lane !== 'repeat' && lane !== 'heldFactor');
-    });
-    const pool = shuffle(marketRng(state, pack.id), stock);
-    if (!legacy && pack.pool === 'companion') {
-      const connected = marketBuildConnection(state, pool, preferredCompanionFamilies(state), { workshop: stockVersion >= 3 });
+  function playingPackCards(state, pack, stockVersion = PACK_STOCK_VERSION) {
+    const pool = shuffle(marketRng(state, pack.id), buildDeck());
+    const identify = (card, index, packRole) => ({ ...card, id: `pack-card-${state.round}-${index + 1}`, ...(packRole && { packRole }) });
+    if (stockVersion === PRE_DECKBUILD_PACK_STOCK) return pool.slice(0, PACK_CHOICE_COUNT).map((card, index) => identify(card, index));
+
+    const { rankScores, suitScores } = deckAffinity(state);
+    const affinity = card => rankScores.get(card.rank) + suitScores.get(card.suit);
+    const focused = pool.reduce((best, card) => affinity(card) > affinity(best) ? card : best, pool[0]);
+    const wild = pool.find(card => card !== focused);
+    const enhanced = pool.find(card => card !== focused && card !== wild);
+    const enhancements = [
+      ...Object.keys(MARKS).map(mark => ({ mark })), ...Object.keys(FINISHES).map(finish => ({ finish })), { seal: true },
+    ];
+    const enchantment = enhancements[random(marketRng(state, `${pack.id}-enchantment`), enhancements.length)];
+    return [identify(focused, 0, affinity(focused) ? 'fit' : 'wild'), identify({ ...enhanced, ...enchantment }, 1, 'enhanced'), identify(wild, 2, 'wild')];
+  }
+
+  function packChoices(state, pack, stockVersion = PACK_STOCK_VERSION) {
+    if (pack.pool === 'playing') return playingPackCards(state, pack, stockVersion).map(card => card.id);
+    const pool = shuffle(marketRng(state, pack.id), packPool(state, pack, stockVersion));
+    if (pack.pool === 'companion') {
+      const connected = marketBuildConnection(state, pool, preferredCompanionFamilies(state));
       if (connected) return [connected, ...pool.filter(card => card !== connected).slice(0, PACK_CHOICE_COUNT - 1)].map(card => card.id);
     }
-    if (!legacy && pack.pool === 'planet') {
+    if (pack.pool === 'planet') {
       const recent = state.settlements.slice(-8).map(entry => entry.handName);
       const ranked = pool.map(card => ({ card, count: recent.filter(name => name === HAND_BY_ID[card.effect.value].name).length }));
       const best = ranked.reduce((winner, item) => item.count > winner.count ? item : winner, { count: 0 });
       if (best.card) return [best.card, ...pool.filter(card => card !== best.card).slice(0, PACK_CHOICE_COUNT - 1)].map(card => card.id);
     }
-    const choices = pool.slice(0, PACK_CHOICE_COUNT);
-    if (pack.pool === 'mixed' && choices.length === PACK_CHOICE_COUNT) {
-      const isPlanet = card => card.effect.type === 'planet';
-      if (choices.every(isPlanet)) choices[PACK_CHOICE_COUNT - 1] = pool.find(card => !isPlanet(card)) || choices.at(-1);
-      if (!choices.some(isPlanet)) choices[PACK_CHOICE_COUNT - 1] = pool.find(isPlanet) || choices.at(-1);
+    if (pack.pool === 'fortune' || pack.pool === 'mixed') {
+      return curatedTickets(state, pack, pool, stockVersion).map(card => card.id);
     }
-    return choices.map(card => card.id);
+    return pool.slice(0, PACK_CHOICE_COUNT).map(card => card.id);
+  }
+
+  function curatedTickets(state, pack, pool, stockVersion) {
+    const ordinary = pool.filter(card => !card.rare && card.effect.type !== 'planet');
+    const held = new Set(state.fortunes);
+    const available = ordinary.filter(card => fitsDeck(state, card)).sort((left, right) => Number(held.has(left.id)) - Number(held.has(right.id)));
+    const choices = [];
+    const express = state.round > BLINDS_PER_CHAPTER && random(marketRng(state, `${pack.id}-express`), 100) < EXPRESS_TICKET_CHANCE
+      ? pool.find(card => card.rare && !held.has(card.id) && fitsDeck(state, card)) : null;
+    if (pack.pool === 'mixed') choices.push(pool.find(card => card.effect.type === 'planet'));
+    const edits = available.filter(card => ticketRole(card) === 'edit');
+    const preferred = stockVersion >= PRE_OPEN_USE_PACK_STOCK && preferredDeckEdit(state, edits.filter(card => !held.has(card.id)));
+    choices.push(preferred || edits[0]);
+    if (!express || pack.pool === 'fortune') choices.push(available.find(card => ticketRole(card) === 'enchant'));
+    if (express) choices.push(express);
+    const fillers = [...available.filter(card => ticketRole(card) === 'utility'), ...available, ...ordinary,
+      ...pool.filter(card => card.effect.type === 'planet')];
+    return [...new Set([...choices, ...fillers].filter(Boolean))].slice(0, PACK_CHOICE_COUNT);
   }
 
   function companionOffer(piece, sold = false, recommendation) {
@@ -1162,30 +1418,33 @@
     return highest;
   }
 
-  function preferredCompanionFamilies(state) {
-    const equipped = new Set(state.companions.map(id => COMPANIONS[id].family).filter(id => id !== 'utility'));
+  function preferredCompanionFamilies(state, archived = false, catalog = COMPANIONS) {
+    const equipped = new Set(state.companions.map(id => catalog[id]?.family).filter(id => id && id !== 'utility'));
     if (equipped.size) return equipped;
     const played = state.settlements.slice(-8).map(entry => HANDS.find(hand => hand.name === entry.handName)?.id);
-    const interest = Object.values(COMPANION_FAMILIES).map(family => ({
-      id: family.id,
-      plays: played.filter(id => family.focus.includes(id)).length,
-    }));
+    const interest = Object.values(COMPANION_FAMILIES).map(family => {
+      const focus = archived && family.id === 'straight' ? ['straight', 'straightFlush'] : family.focus;
+      return { id: family.id, plays: played.filter(id => focus.includes(id)).length };
+    });
     const mostPlayed = Math.max(2, ...interest.map(family => family.plays));
     return new Set(interest.filter(family => family.plays === mostPlayed).map(family => family.id));
   }
 
   function companionRecommendation(state, offer) {
     if (offer.recommendation === 'duo' && completedTier(state, offer)) return 'duo';
-    if (offer.recommendation === 'archetype' &&
-        (marketBuildFit(state, offer) || preferredCompanionFamilies(state).has(offer.family))) return 'archetype';
+    if (offer.recommendation === 'pivot' && pairPivotCandidate(state, offer) &&
+        (pairPivotCards(state) || (offer.id === PAIR_BRIDGE && pairBridgeReady(state)))) return 'pivot';
+    if (offer.recommendation === 'archetype' && (marketBuildFit(state, offer) ||
+        (COMPANIONS[offer.id]?.crewRole ? crewMarketFit(crewMarketProfile(state), COMPANIONS[offer.id]) > 0
+          : preferredCompanionFamilies(state).has(offer.family)))) return 'archetype';
     return null;
   }
 
   function searchPartnerFor(state, card) {
-    if (!knownId(COMPANIONS, card?.id) || !Array.isArray(state?.companions)) return null;
-    const candidate = COMPANIONS[card.id];
+    if (!knownId(PRE_PLAYED_COMPANIONS, card?.id) || !Array.isArray(state?.companions)) return null;
+    const candidate = PRE_PLAYED_COMPANIONS[card.id];
     for (const id of state.companions) {
-      const partner = knownId(COMPANIONS, id) ? COMPANIONS[id] : null;
+      const partner = knownId(PRE_PLAYED_COMPANIONS, id) ? PRE_PLAYED_COMPANIONS[id] : null;
       if (partner && partner.id !== candidate.id && partner.family === candidate.family &&
           ((candidate.searchGrowth && partner.lane === 'redraw') || (candidate.lane === 'redraw' && partner.searchGrowth))) return partner;
     }
@@ -1209,19 +1468,45 @@
     return WORKSHOP_BUILDS.find(build => id === build.starter || id === build.helper || id === build.finisher);
   }
 
-  function marketBuildFit(state, card, { workshop = true } = {}) {
-    if (!knownId(COMPANIONS, card?.id) || !Array.isArray(state?.companions) || state.companions.includes(card.id)) return null;
-    const candidate = COMPANIONS[card.id];
-    const equipped = state.companions.filter(id => knownId(COMPANIONS, id)).map(id => COMPANIONS[id]);
+  function isSealCompanion(id) {
+    return id === SEAL_UPGRADE || SEAL_COMPANIONS.has(id);
+  }
+
+  function marketBuildFit(state, card, { workshop = true, archived = false, catalog = archived ? PRE_PLAYED_COMPANIONS : COMPANIONS } = {}) {
+    if (!knownId(catalog, card?.id) || !Array.isArray(state?.companions) || state.companions.includes(card.id)) return null;
+    const candidate = catalog[card.id];
+    const equipped = state.companions.filter(id => knownId(catalog, id)).map(id => catalog[id]);
     const build = workshop && workshopBuildFor(candidate.id);
     if (build) {
       const enchantedCount = state.deck.filter(card => card.finish === build.finish).length;
-      const hasMaterial = enchantedCount >= (candidate.id === build.finisher && build.finish === 'brake-shoe' ? 2 : 1);
+      const hasMaterial = enchantedCount >= (archived && candidate.id === build.finisher && build.finish === 'brake-shoe' ? 2 : 1);
       if (!hasMaterial) return null;
       const partner = equipped.find(card => workshopBuildFor(card.id) === build);
       return { reason: build.reason, partnerId: partner?.id ?? null, rank: null, enchantedCount };
     }
-    for (const [reason, anchor, supports] of BUILD_CONNECTIONS) {
+    const currentSeals = catalog === COMPANIONS || catalog === VARIETY_COMPANIONS || catalog === STRATEGY_COMPANIONS;
+    if (currentSeals ? isSealCompanion(candidate.id) : catalog === GROUP_COMPANIONS && SEAL_COMPANIONS.has(candidate.id)) {
+      const enchantedCount = state.deck.filter(card => card.seal).length;
+      const needsReplay = candidate.trigger === 'replayedSeal' || candidate.trigger === 'sealReplayed';
+      const partner = equipped.find(member => needsReplay ? member.repeatCard
+        : currentSeals ? isSealCompanion(member.id) : SEAL_COMPANIONS.has(member.id));
+      if (currentSeals && (candidate.id === SEAL_UPGRADE ? enchantedCount < 2 || !partner
+        : candidate.repeatCard && state.companions.includes(SEAL_UPGRADE))) return null;
+      return enchantedCount && (!needsReplay || partner)
+        ? { reason: 'seal-route', partnerId: partner?.id ?? null, rank: null, enchantedCount } : null;
+    }
+    if (!archived) {
+      if (catalog === COMPANIONS && candidate.crewRole) {
+        if (!crewHasMaterial(state.deck, candidate, equipped)) return null;
+        const triggerRole = crewTriggerRole(candidate);
+        const provider = triggerRole && equipped.find(member => crewProvidesRole(member, triggerRole));
+        if (provider) return { reason: 'played-family', partnerId: provider.id };
+      }
+      const partner = candidate.family !== 'utility' && equipped.find(member => member.family === candidate.family && member.lane !== candidate.lane);
+      if (partner) return { reason: 'played-family', partnerId: partner.id };
+      return null;
+    }
+    for (const [reason, anchor, supports] of PRE_PLAYED_CONNECTIONS) {
       const partner = equipped.find(member =>
         (candidate.id === anchor && supports(member)) || (member.id === anchor && supports(candidate)));
       if (partner) return { reason, partnerId: partner.id, rank: null, enchantedCount: 0 };
@@ -1250,7 +1535,7 @@
     return partnerMatch ?? deckMatch;
   }
 
-  function recommendedCompanion(state, pool, families) {
+  function recommendedCompanion(state, pool, families, profile) {
     const budget = hiringBudget(state);
     const affordable = shuffle(marketRng(state, 'companion-fit'), pool.filter(card => card.price <= budget));
     const swapStock = state.companions.length === MAX_COMPANIONS
@@ -1258,19 +1543,71 @@
     const candidatesWithTiers = [...affordable, ...swapStock].map(card => ({ card, tier: completedTier(state, card) }));
     const bestTier = Math.max(0, ...candidatesWithTiers.map(candidate => candidate.tier));
     const partner = bestTier && candidatesWithTiers.find(candidate => candidate.tier === bestTier)?.card;
-    if (bestTier >= 3) return { card: partner, reason: 'duo' };
-    const connector = marketBuildConnection(state, affordable, families);
-    if (connector) return { card: connector, reason: 'archetype' };
-    const compatible = affordable.filter(card => families.has(card.family));
-    const compatibleTier = candidatesWithTiers.find(({ card, tier }) => tier > 0 && families.has(card.family));
-    if (compatibleTier) return { card: compatibleTier.card, reason: 'duo' };
-    const scorer = compatible.find(card => ['base', 'factor', 'times', 'final'].includes(card.lane));
-    const match = scorer || compatible[0];
-    if (match) return { card: match, reason: 'archetype' };
-
     if (partner) return { card: partner, reason: 'duo' };
-    const bridge = starterCompanion(affordable, state);
-    return bridge ? { card: bridge } : null;
+    if (earlyBuildMarket(state)) {
+      const seals = state.deck.filter(card => card.seal).length;
+      if (seals >= 2 && state.companions.some(isSealCompanion)) {
+        const upgrade = affordable.find(card => card.id === SEAL_UPGRADE);
+        if (upgrade) return { card: upgrade, reason: 'archetype' };
+      }
+      if (!state.companions.includes(SEAL_UPGRADE) && (seals >= 2 || (seals && state.companions.some(isSealCompanion)))) {
+        const reader = affordable.find(card => card.repeatCard && SEAL_COMPANIONS.has(card.id));
+        if (reader) return { card: reader, reason: 'archetype' };
+      }
+    }
+    const materialLinks = affordable.filter(card => workshopBuildFor(card.id) || isSealCompanion(card.id));
+    const connector = marketBuildConnection(state, materialLinks, families);
+    const match = connector || bestCrewOffer(affordable, profile);
+    return match ? { card: match, reason: crewMarketFit(profile, match) > 0 || connector ? 'archetype' : undefined } : null;
+  }
+
+  const PAIR_PIVOT_BRIDGES = new Set(['rabbit-cross-thread', 'rabbit-copper-lid', 'rabbit-rounding-change']);
+  const PAIR_PIVOT_FINISHERS = new Set(['rabbit-pulley-artist', 'rabbit-triad-notcher']);
+  const PAIR_PIVOT_OFFER_PERCENT = 55;
+
+  function pairBridgeReady(state) {
+    return state.companions.some(id => COMPANIONS[id].family === 'pair') ||
+      state.settlements.slice(-8).filter(entry => entry.handName === HAND_BY_ID.pair.name).length >= 2;
+  }
+
+  function earlyBuildMarket(state) {
+    return state.terminalRules >= BONUS_TERMINAL_RULE_VERSION && state.shopRerolls <= 1 &&
+      state.round > BLINDS_PER_CHAPTER && state.round <= BLINDS_PER_CHAPTER * 4;
+  }
+
+  function pairPivotCandidate(state, card) {
+    return state.mode === 'blind' && !state.companions.includes(card.id) &&
+      (PAIR_PIVOT_BRIDGES.has(card.id) || PAIR_PIVOT_FINISHERS.has(card.id));
+  }
+
+  function pairPivotCards(state) {
+    const recentPairs = state.settlements.slice(-8).reverse().filter(entry => entry.handName === HAND_BY_ID.pair.name);
+    if (recentPairs.length < 2 && !state.companions.some(id => COMPANIONS[id].family === 'pair' || PAIR_PIVOT_BRIDGES.has(id))) return null;
+    const ranks = new Map();
+    for (const card of state.deck) {
+      if (!ranks.has(card.rank)) ranks.set(card.rank, []);
+      ranks.get(card.rank).push(card);
+    }
+    const candidates = [...ranks].filter(([, cards]) => cards.length >= 5 ||
+      (cards.length >= 4 && cards.length * 9 >= state.deck.length) ||
+      (cards.length >= 3 && cards.filter(hasEnchantment).length >= 2));
+    const recentRanks = recentPairs.map(entry => (entry.scoringCards || entry.cards)[0]?.rank);
+    const preferred = recentRanks.find(rank => candidates.some(([candidate]) => candidate === rank));
+    const [, cards] = candidates.find(([rank]) => rank === preferred) ??
+      candidates.reduce((best, entry) => entry[1].length > best[1].length ? entry : best, [null, []]);
+    if (!cards.length) return null;
+    return cards.slice().sort((left, right) => Number(hasEnchantment(right)) - Number(hasEnchantment(left))).slice(0, 3);
+  }
+
+  function pairPivotOffer(state, pool) {
+    if (state.round <= BLINDS_PER_CHAPTER || state.round > BLINDS_PER_CHAPTER * 6 ||
+        state.cleared.length < 2 || !pairPivotCards(state)) return null;
+    const rng = marketRng(state, 'pair-pivot');
+    if (random(rng, 100) >= PAIR_PIVOT_OFFER_PERCENT) return null;
+    const candidates = shuffle(rng, pool.filter(card => pairPivotCandidate(state, card) && card.price <= hiringBudget(state)));
+    const bridgeOwned = state.companions.some(id => PAIR_PIVOT_BRIDGES.has(id));
+    const preferred = bridgeOwned ? PAIR_PIVOT_FINISHERS : PAIR_PIVOT_BRIDGES;
+    return candidates.find(card => preferred.has(card.id)) || candidates[0] || null;
   }
 
   function marketPlanet(state, excluded, firstVisit) {
@@ -1298,31 +1635,123 @@
   }
 
   function marketFortune(state, excluded) {
-    const available = Object.values(FORTUNES).filter(card => !excluded.has(card.id) && consumableAllowed(state, card));
-    const affordable = available.filter(card => card.price <= state.coins);
-    const stock = shuffle(marketRng(state, 'fortunes'), affordable.length ? affordable : available);
+    const available = Object.values(FORTUNES).filter(card => !card.rare && !card.legacy && !excluded.has(card.id) &&
+      consumableAllowed(state, card) && fitsDeck(state, card));
+    const unheld = available.filter(card => !state.fortunes.includes(card.id));
+    const options = unheld.length ? unheld : available;
+    const affordable = options.filter(card => ticketPrice(card) <= state.coins);
+    const stock = shuffle(marketRng(state, 'fortunes'), affordable.length ? affordable : options);
+    const edits = stock.filter(card => ticketRole(card) === 'edit' && ticketPrice(card) <= state.coins);
+    const firstVisit = state.cleared.length === 1 && !state.shopRerolls;
+    if (firstVisit && edits.length) return preferredDeckEdit(state, edits) || edits[0];
     const workshopTicket = stock.find(card => {
-      if (card.price > state.coins || state.fortunes.includes(card.id)) return false;
+      if (ticketPrice(card) > state.coins || state.fortunes.includes(card.id)) return false;
       const build = WORKSHOP_BUILDS.find(route => route.ticket === card.id);
       return build && state.companions.some(id => workshopBuildFor(id) === build) &&
         state.deck.filter(face => face.finish === build.finish).length < 4;
     });
-    return workshopTicket ?? stock[0];
+    if (workshopTicket) return workshopTicket;
+    const needsSeal = state.companions.some(isSealCompanion) && !state.deck.some(card => card.seal) &&
+      !state.fortunes.includes('fortune-ember');
+    const sealTicket = needsSeal ? affordable.find(card => card.id === 'fortune-ember') : null;
+    if (sealTicket) return sealTicket;
+    if (earlyBuildMarket(state) && !state.fortunes.includes('fortune-carbon-copy') &&
+        state.companions.some(id => PAIR_PIVOT_BRIDGES.has(id)) && !pairPivotCards(state)) {
+      const copyTicket = affordable.find(card => card.id === 'fortune-carbon-copy');
+      if (copyTicket) return copyTicket;
+    }
+    if (state.round <= BLINDS_PER_CHAPTER * 2 && edits.length && random(marketRng(state, 'deck-edit'), 100) < 45) {
+      return preferredDeckEdit(state, edits) || edits[0];
+    }
+    return stock[0];
   }
 
-  function marketConsumable(state, excluded) {
-    const visit = challengeFor(state)?.focusPlanets ? 0 : state.cleared.length - 1;
-    const ticketFirst = (visit + state.shopRerolls) % 2 === 1;
-    const planet = () => marketPlanet(state, excluded, state.cleared.length === 1 && !state.shopRerolls);
-    return ticketFirst ? marketFortune(state, excluded) || planet() : planet() || marketFortune(state, excluded);
+  function preferredDeckEdit(state, tickets) {
+    if (!tickets.length) return undefined;
+    const { rankScores, suitScores } = deckAffinity(state);
+    const rankStrength = Math.max(...rankScores.values());
+    const suitStrength = Math.max(...suitScores.values());
+    const copy = tickets.find(card => card.effect.type === 'copy-rank');
+    if (copy && rankStrength >= 2 && rankStrength >= suitStrength) return copy;
+    if (suitStrength >= 2) return tickets.find(card => card.effect.type === 'suit-set' && suitScores.get(card.effect.value) === suitStrength);
+    return undefined;
   }
 
-  function starterCompanion(available, state) {
-    const affordable = available.filter(card => card.price <= hiringBudget(state) &&
-      !card.grow && ['base', 'factor', 'final'].includes(card.lane) &&
-      (card.id !== 'rabbit-brake-tender' || marketBuildFit(state, card)));
-    return affordable.find(card => card.id === 'lamplighter') || affordable.find(card => card.beginner ||
-      ['any', 'first', 'formed', 'formedFirst', 'pairExact', 'pairShort', 'highSingle'].includes(card.trigger)) || affordable[0];
+  function ticketPrice(card) {
+    return card.price >= 4 && !card.rare && card.effect.type !== 'coins' ? card.price - 1 : card.price;
+  }
+
+  function crewTriggerRole(card) {
+    if (card.trigger === 'luckHit' || card.crewMetric === 'luck') return 'chance';
+    if (['replayScoring', 'sealReplayed', 'twoReplays'].includes(card.trigger) || card.crewMetric === 'replay') return 'echo';
+    return null;
+  }
+
+  function crewProvidesRole(card, role) {
+    return role === 'chance' ? card.chance : card.repeatCard;
+  }
+
+  function crewHasMaterial(deck, card, equipped) {
+    if (['sealedScoring', 'sealReplayed'].includes(card.trigger) || ['sealed', 'firstSealed'].includes(card.cardFilter)) {
+      if (!deck.some(face => face.seal)) return false;
+    }
+    if (['finishScoring', 'doubleFinish'].includes(card.trigger) || card.cardFilter === 'finished') {
+      if (deck.filter(face => face.finish).length < (card.trigger === 'doubleFinish' ? 2 : 1)) return false;
+    }
+    if (['brakeHigh', 'brakeScoring'].includes(card.trigger) || card.cardFilter === 'brake') {
+      if (!deck.some(face => face.finish === 'brake-shoe')) return false;
+    }
+    if (card.cardFilter === 'relayCoat' && !deck.some(face => face.finish === 'relay-coat')) return false;
+    if (['enchantedScoring', 'enhancedScoring'].includes(card.trigger) || card.cardFilter === 'enchanted') {
+      if (!deck.some(hasEnchantment)) return false;
+    }
+    const role = crewTriggerRole(card);
+    return !role || equipped.some(member => crewProvidesRole(member, role)) || (role === 'echo' &&
+      deck.some(face => FINISHES[face.finish]?.lane === 'repeat' || MARKS[face.mark]?.lane === 'repeat'));
+  }
+
+  function crewMarketProfile(state) {
+    const equipped = state.companions.map(id => COMPANIONS[id]);
+    const recent = state.settlements.slice(-6).filter(entry => entry.cards.length).map(({ cards, scoringCards, comparison, steps, round, handName }) => {
+      const namedHand = HANDS.find(item => item.name === handName);
+      const { hand, scoringCards: scoring } = namedHand && scoringCards ? { hand: namedHand, scoringCards } : classifyHand(cards);
+      const replays = steps?.filter(step => step.kind === 'cardReplay' && step.after > 0) || [];
+      const cardReplays = replays.reduce((total, step) => total + step.after, 0);
+      const sealReplays = replays.filter(step => scoring.some(face => face.id === step.cardId && face.seal))
+        .reduce((total, step) => total + step.after, 0);
+      const luckHits = steps?.filter(step => step.kind === 'companionLuck' && step.status === 'applied').length || 0;
+      return {
+        ...comparison, cards, scoringCards: scoring, hand, round, cardReplays, sealReplays, luckHits,
+        deckSize: state.deck.length, coins: state.coins, planetLevel: state.planetLevels[hand.id] ?? 0,
+        handsLeft: comparison?.handsLeft ?? 2, firstHand: Boolean(comparison && comparison.handsLeft === comparison.stage.hands),
+        changed: Boolean(comparison?.lastHand && comparison.lastHand !== hand.id), swapsUsed: comparison?.swapsUsed ?? 0,
+        companionCount: equipped.length, seals: scoring.filter(face => face.seal).length,
+      };
+    });
+    return { deck: state.deck, equipped, recent };
+  }
+
+  function crewMarketFit({ deck, equipped, recent }, card) {
+    if (!crewHasMaterial(deck, card, equipped)) return -1;
+    const familyPartners = equipped.filter(member => member.family === card.family && card.family !== 'utility');
+    const triggerRole = crewTriggerRole(card);
+    const familyVotes = recent.filter(context => COMPANION_FAMILIES[card.family]?.focus.includes(context.hand.id)).length;
+    const matched = card.crewTest ? recent.filter(context => card.crewTest(context)).length : familyVotes;
+    return Math.min(4, matched) + Math.min(3, familyVotes) +
+      (familyPartners.some(member => member.crewRole !== card.crewRole) ? 3 : Number(familyPartners.length > 0)) +
+      (triggerRole && equipped.some(member => crewProvidesRole(member, triggerRole)) ? 3 : 0);
+  }
+
+  function bestCrewOffer(cards, profile) {
+    let best;
+    let score = -1;
+    for (const card of cards) {
+      const fit = crewMarketFit(profile, card);
+      if (fit <= score) continue;
+      best = card;
+      score = fit;
+    }
+    return best;
   }
 
   function flexibleOffers(state, excluded = new Set()) {
@@ -1330,70 +1759,84 @@
     const challenge = challengeFor(state);
     const companionAllowed = card => !challenge?.banCompanions && !state.companions.includes(card.id) && !excluded.has(card.id) && companionInMode(state.mode, card);
     const pool = Object.values(COMPANIONS).filter(companionAllowed);
-    const firstBlindShop = state.mode === 'blind' && state.cleared.length === 1 && !state.shopRerolls;
-    const starterStock = state.mode === 'classic' || firstBlindShop;
-    const market = marketRng(state, 'rabbits');
-    let companions;
+    const firstVisit = state.cleared.length === 1 && !state.shopRerolls;
+    const stock = shuffle(marketRng(state, 'rabbits'), pool);
+    const affordable = stock.filter(card => card.price <= hiringBudget(state));
+    const profile = crewMarketProfile(state);
+    const families = preferredCompanionFamilies(state);
+    const companions = [];
     let recommendation;
-    if (starterStock) {
-      const classic = pool.filter(card => STARTER_COMPANIONS.has(card.id));
-      const advanced = pool.filter(card => !STARTER_COMPANIONS.has(card.id));
-      const classicRng = state.companions.length < MAX_COMPANIONS ? state : marketRng(state, 'classic');
-      const shuffledClassic = shuffle(classicRng, classic);
-      const shuffledAdvanced = shuffle(market, advanced);
-      let advancedOffers = shuffledAdvanced.slice(0, firstBlindShop ? 1 : 2);
-      if (firstBlindShop) {
-        const budget = hiringBudget(state);
-        const buildOpeners = shuffledAdvanced.filter(card => card.price <= budget && (
-          BUILD_OPENERS.has(card.id) || (workshopBuildFor(card.id)?.starter === card.id && marketBuildFit(state, card))));
-        const playedFamilies = preferredCompanionFamilies(state);
-        const workshopStarters = buildOpeners.filter(card => workshopBuildFor(card.id));
-        const connector = workshopStarters[0] || marketBuildConnection(state, shuffledAdvanced.filter(card => card.price <= budget), playedFamilies);
-        const buildOpener = connector || buildOpeners.find(card => playedFamilies.has(card.family)) || buildOpeners[0];
-        if (workshopStarters.length) advancedOffers = workshopStarters;
-        else if (buildOpener) advancedOffers = [buildOpener];
-        if (connector) recommendation = { card: connector, reason: 'archetype' };
-      }
-      const starterSlots = firstBlindShop ? SHOP_COMPANION_SLOTS - advancedOffers.length : 2;
-      companions = [...shuffledClassic.slice(0, starterSlots), ...advancedOffers];
-      if (firstBlindShop && state.companions.length < MAX_COMPANIONS) {
-        const starter = starterCompanion([...shuffledClassic, ...shuffledAdvanced], state);
-        if (starter && !companions.includes(starter)) companions[0] = starter;
-      }
+    let pivot;
+    let linkedSupport;
+    if (firstVisit && state.companions.length < MAX_COMPANIONS) {
+      const workshop = affordable.find(card => workshopBuildFor(card.id)?.starter === card.id && marketBuildFit(state, card));
+      const starter = (state.tutorial && affordable.find(card => card.id === 'lamplighter')) ||
+        (workshop?.crewRole === 'starter' && workshop) ||
+        bestCrewOffer(affordable.filter(card => card.crewRole === 'starter'), profile);
+      const growth = (workshop?.crewRole === 'growth' && workshop) || bestCrewOffer(affordable.filter(card => card.crewRole === 'growth'), profile);
+      const wild = (workshop && !['starter', 'growth'].includes(workshop.crewRole) && workshop) ||
+        bestCrewOffer(affordable.filter(card => ['echo', 'chance', 'payoff', 'economy'].includes(card.crewRole)), profile);
+      for (const card of [starter, growth, wild].filter(Boolean)) companions.push(card);
+      if (workshop && companions.includes(workshop)) recommendation = { card: workshop, reason: 'archetype' };
     } else {
-      const families = preferredCompanionFamilies(state);
-      recommendation = recommendedCompanion(state, pool, families);
-      const stock = shuffle(market, pool).filter(card => card !== recommendation?.card);
-      companions = stock.slice(0, SHOP_COMPANION_SLOTS - Number(Boolean(recommendation)));
-      if (companions.length > 1 && families.size && companions.every(card => families.has(card.family))) {
-        const pivot = stock.find(card => !families.has(card.family));
-        if (pivot) companions[companions.length - 1] = pivot;
-      }
+      recommendation = recommendedCompanion(state, pool, families, profile);
       if (recommendation) companions.push(recommendation.card);
+      if (state.mode === 'blind') {
+        pivot = pairPivotOffer(state, pool.filter(card => !companions.includes(card)));
+        if (pivot) companions.push(pivot);
+      }
+      if (!pivot && state.cleared.length <= EARLY_CREW_VISITS && state.companions.length < MAX_COMPANIONS) {
+        const roles = new Set([...profile.equipped, ...companions].map(card => card.crewRole));
+        const available = affordable.filter(card => !companions.includes(card) && card.crewRole);
+        const supports = available.filter(card => !roles.has(card.crewRole));
+        const links = available.filter(card => {
+          const role = crewTriggerRole(card);
+          return role && profile.equipped.some(member => crewProvidesRole(member, role)) &&
+            profile.recent.some(context => card.crewTest?.(context));
+        });
+        linkedSupport = bestCrewOffer(links.filter(card => !roles.has(card.crewRole)), profile) || bestCrewOffer(links, profile);
+        const support = linkedSupport || bestCrewOffer(supports, profile);
+        if (support) companions.push(support);
+      }
+    }
+    const filler = firstVisit || !companions.length ? [...affordable, ...stock] : stock;
+    for (const card of filler) {
+      if (companions.length >= companionOfferCapacity(state)) break;
+      if (!companions.includes(card)) companions.push(card);
     }
     for (const companion of companions) {
-      offers.push(companionOffer(companion, false, companion === recommendation?.card ? recommendation.reason : undefined));
+      const reason = companion === recommendation?.card ? recommendation.reason
+        : companion === pivot ? 'pivot' : companion === linkedSupport ? 'archetype' : undefined;
+      offers.push(companionOffer(companion, false, reason));
     }
     if (state.mode === 'blind') {
-      const consumable = marketConsumable(state, excluded);
-      if (consumable) {
+      const ticket = marketFortune(state, excluded);
+      const planet = marketPlanet(state, excluded, state.cleared.length === 1 && !state.shopRerolls);
+      for (const consumable of [ticket, planet].filter(Boolean)) {
         const { id, name, description, art, price, target, effect } = consumable;
-        offers.push({ id, name, description, art, price, target, kind: effect.type === 'planet' ? 'planet' : 'fortune', sold: false });
+        const kind = effect.type === 'planet' ? 'planet' : 'fortune';
+        offers.push({ id, name, description, art, price: kind === 'fortune' ? ticketPrice(consumable) : price, target, kind, sold: false });
       }
     }
     return offers;
   }
 
   function makeOffers(state) {
-    const offers = flexibleOffers(state);
+    const reserved = reserveMarketCompanion(state);
+    const offers = flexibleOffers(state, new Set(reserved ? [reserved.id] : []));
+    if (reserved) offers.splice(shelfCompanions(offers).length, 0, reserved);
     if (state.mode === 'blind') {
       const stock = { ...state, offers };
       const available = pack => pack && hasPackSpace(stock, pack) &&
         (pack.pool === 'playing' || packPool(stock, pack).length >= PACK_CHOICE_COUNT);
-      const themes = challengeFor(state)?.focusPlanets || state.stage.blindType === 'big' ? ['pack-orbit', 'pack-fog']
-        : state.stage.blindType === 'boss' ? ['pack-crew', 'pack-orbit', 'pack-fog'] : ['pack-fog', 'pack-orbit'];
+      const mixedVisit = state.stage.blindType === 'big' && Math.floor((state.round - 1) / BLINDS_PER_CHAPTER) % 2 === 1;
+      const themes = challengeFor(state)?.focusPlanets ? ['pack-orbit', 'pack-fog']
+        : state.stage.blindType === 'boss' ? ['pack-crew', 'pack-orbit', 'pack-fog']
+        : mixedVisit ? ['pack-crossing', 'pack-orbit', 'pack-fog']
+        : state.stage.blindType === 'big' ? ['pack-orbit', 'pack-fog'] : ['pack-fog', 'pack-orbit'];
       const themed = themes.map(id => PACKS[id]).find(available);
-      for (const pack of [PACKS['pack-cards'], themed].filter(available)) offers.push({ ...pack, kind: 'pack', sold: false });
+      const packs = new Set([PACKS['pack-cards'], themed, state.skipRewards.giftPack ? PACKS['pack-fog'] : null].filter(available));
+      for (const pack of packs) offers.push({ ...pack, kind: 'pack', sold: false });
       if (state.stage.blindType === 'boss') {
         const passes = Object.values(PASSES).filter(pass => passAllowed(state, pass) && !state.passes.includes(pass.id));
         const pass = shuffle(marketRng(state, 'passes'), passes)[0];
@@ -1401,6 +1844,14 @@
       }
     }
     return offers;
+  }
+
+  function reserveMarketCompanion(state) {
+    if (state.mode !== 'blind' || !state.skipRewards.recruitFamily || challengeFor(state)?.banCompanions) return null;
+    const pool = Object.values(COMPANIONS).filter(card => card.family === state.skipRewards.recruitFamily && !state.companions.includes(card.id));
+    const candidates = shuffle(marketRng(state, 'recruit-reward'), pool);
+    const card = bestCrewOffer(candidates, crewMarketProfile(state)) || candidates[0];
+    return card ? { ...companionOffer(card), recruitedStock: true } : null;
   }
 
   function shelfCompanions(offers) {
@@ -1413,6 +1864,8 @@
 
   function openShop(state) {
     state.offers = makeOffers(state);
+    const reserved = state.offers.find(offer => offer.recruitedStock);
+    if (reserved) appendSkipTrace(state, skipRewardInfo('crew-recruit', { family: reserved.family }), 0, 1, '位');
     state.shopSeenCompanions = state.mode === 'blind' ? shelfCompanions(state.offers) : [];
     state.shopSeenConsumables = state.mode === 'blind' ? shelfConsumables(state.offers) : [];
     state.phase = 'shop';
@@ -1454,9 +1907,11 @@
     const excluded = new Set([...state.shopSeenCompanions, ...state.shopSeenConsumables]);
     state.shopRerolls++;
     state.coins -= cost;
-    state.offers = [...flexibleOffers(state, excluded), ...state.offers.filter(offer => !rotating.has(offer.kind))];
-    state.shopSeenCompanions.push(...shelfCompanions(state.offers));
-    state.shopSeenConsumables.push(...shelfConsumables(state.offers));
+    const fresh = flexibleOffers(state, excluded);
+    const held = state.offers.filter(offer => offer.recruitedStock || !rotating.has(offer.kind));
+    state.offers = [...fresh, ...held];
+    state.shopSeenCompanions.push(...shelfCompanions(fresh));
+    state.shopSeenConsumables.push(...shelfConsumables(fresh));
     return true;
   }
 
@@ -1504,9 +1959,10 @@
 
   function play(state, ids, { deferDraw = false, deferPayout = false } = {}) {
     if (!state?.handsLeft) return false;
-    const result = preview(state, ids);
-    if (!result) return false;
-    const comparison = captureComparison(state, result.cards);
+    const luckKey = seedNumber(JSON.stringify([state.seed, state.mode, state.deckId, state.challengeId, state.round, state.handsLeft]));
+    const result = preview(state, ids, { luckKey });
+    if (!result || result.restriction) return false;
+    const comparison = captureComparison(state, result.cards, luckKey);
     commitCards(state, result.cards);
     state.handsLeft--;
     state.skipRewards.firstBase = 0;
@@ -1558,7 +2014,7 @@
     } else if (!state.handsLeft || (!state.hand.length && !state.draw.length)) {
       state.searchedCardId = null;
       state.history.push({ stageId: state.stage.id, score: state.score, target: state.stage.target });
-      Object.assign(state.skipRewards, { bounty: 0, steadyBase: 0, marketRerolls: 0, hireCredit: 0 });
+      Object.assign(state.skipRewards, { bounty: 0, steadyBase: 0, marketRerolls: 0, hireCredit: 0, giftPack: 0, recruitFamily: null });
       state.phase = 'lost';
     } else {
       state.pendingDraw = Math.min(result.cards.length, state.draw.length);
@@ -1569,13 +2025,13 @@
 
   function swap(state, ids) {
     const cards = selectedCards(state, ids);
-    if (!cards || !state.swapsLeft || state.draw.length < cards.length) return false;
+    if (!cards || !state.swapsLeft || state.draw.length < cards.length || terminalRedrawProblem(state)) return false;
     if (!state.redrawSeekUsed) seekRedraw(state, cards);
     state.swapsLeft--;
     state.swapsUsed++;
     commitCards(state, cards);
     drawCards(state, cards.length);
-    if (state.mode === 'blind' && cards.length === 2 && cards[0].rank === cards[1].rank) {
+    if (state.mode === 'blind' && cards.length >= 2) {
       state.repairProgress = Math.min(REPAIR_TARGET, (state.repairProgress ?? 0) + 1);
     }
     return true;
@@ -1586,12 +2042,12 @@
     const progress = state.repairProgress ?? 0;
     const ready = progress === REPAIR_TARGET;
     const claimable = ready && (state.phase === 'play' || state.phase === 'shop') && !state.pendingDraw && !state.pack &&
-      state.fortunes.length < MAX_FORTUNES;
+      state.fortunes.length < fortuneCapacity(state);
     return { progress, target: REPAIR_TARGET, ready, claimable };
   }
 
   function repairTicket(state, id) {
-    if (!REPAIR_TICKETS.has(id) || !knownId(FORTUNES, id) || !repairStatus(state)?.claimable) return false;
+    if (!REPAIR_TICKETS.includes(id) || !knownId(FORTUNES, id) || !repairStatus(state)?.claimable) return false;
     state.fortunes.push(id);
     state.repairProgress = 0;
     return true;
@@ -1625,12 +2081,23 @@
     return stageOptions(state, state.round + 1).length > 0 && nextBlindSwaps(state) + state.nextSwaps < limit;
   }
 
-  function fortuneTargets(state) {
-    return state.phase === 'play' ? state.hand : state.deck;
+  function fortuneTargetCards(state) {
+    if (state?.mode !== 'blind' || state.pack || state.pendingDraw) return [];
+    if (state.phase === 'play') return state.hand.slice();
+    if (state.phase !== 'shop') return [];
+    return sampleWorkshopCards(state);
+  }
+
+  function sampleWorkshopCards(state) {
+    // All workshop uses on a station share the same draw. Neither opening a pack nor rerolling stock rerolls it.
+    const seed = `${state.seed}:${state.deckId}:${state.round}:${state.stage.id}:workshop-hand`;
+    const cards = state.deck.map(card => ({ card, order: mixSeed(seedNumber(`${seed}:${card.id}`)) }));
+    return cards.sort((left, right) => left.order - right.order || left.card.id.localeCompare(right.card.id))
+      .slice(0, HAND_SIZE).map(({ card }) => card);
   }
 
   function fortuneTarget(state, cardId) {
-    return fortuneTargets(state).find(card => card.id === cardId);
+    return (state.phase === 'play' ? state.hand : state.deck).find(card => card.id === cardId);
   }
 
   function fortuneCard(id) {
@@ -1642,26 +2109,47 @@
     return fortuneCard(id);
   }
 
+  function packedFortune(state, id) {
+    const pack = PACKS[state?.pack?.id];
+    return pack && pack.pool !== 'playing' && pack.pool !== 'companion' ? packChoice(state, id) : null;
+  }
+
+  function packFortuneTargetCards(state) {
+    if (!state?.pack?.choices?.some(id => packedFortune(state, id) && fortuneTargetCount(id))) return [];
+    return sampleWorkshopCards(state);
+  }
+
+  const TWO_CARD_FORTUNES = new Set(['copy-rank', 'move-enchantment', 'twin-seal', 'fuse-rank']);
+
   function fortuneTargetCount(id) {
     const fortune = fortuneCard(id);
-    if (fortune?.effect.type === 'copy-rank') return 2;
+    if (TWO_CARD_FORTUNES.has(fortune?.effect.type)) return 2;
     return fortune?.target === 'card' ? 1 : 0;
   }
 
-  function canSelectFortuneTarget(state, id, cardId, chosenIds = []) {
-    const fortune = heldFortune(state, id);
-    if (!fortune || !Array.isArray(chosenIds) || chosenIds.length >= fortuneTargetCount(id) || chosenIds.includes(cardId)) return false;
-    const card = fortuneTarget(state, cardId);
+  function compatibleFortunePair(type, source, target) {
+    if (!source || source === target) return false;
+    if (type === 'copy-rank') return source.rank !== target.rank;
+    if (hasEnchantment(target)) return false;
+    if (type === 'move-enchantment') return hasEnchantment(source);
+    if (type === 'twin-seal') return !hasEnchantment(source) && source.rank === target.rank;
+    return source.rank !== target.rank;
+  }
+
+  function canTargetFortune(state, fortune, cardId, chosenIds, candidates) {
+    if (!fortune || !Array.isArray(chosenIds) || chosenIds.length >= fortuneTargetCount(fortune.id) || chosenIds.includes(cardId)) return false;
+    const card = candidates.find(candidate => candidate.id === cardId);
     if (!card) return false;
-    switch (fortune.effect.type) {
+    const { type, value } = fortune.effect;
+    if (TWO_CARD_FORTUNES.has(type)) {
+      if (chosenIds.length) return compatibleFortunePair(type, candidates.find(candidate => candidate.id === chosenIds[0]), card);
+      return candidates.some(other => compatibleFortunePair(type, card, other));
+    }
+    switch (type) {
       case 'suit-next': return true;
+      case 'suit-set': return card.suit !== value;
       case 'rank-up': return card.rank < MAX_RANK;
       case 'rank-down': return card.rank > MIN_RANK;
-      case 'copy-rank': {
-        if (!chosenIds.length) return fortuneTargets(state).some(other => other.rank !== card.rank);
-        const source = fortuneTarget(state, chosenIds[0]);
-        return Boolean(source && source.rank !== card.rank);
-      }
       case 'remove': return state.deck.length > MIN_DECK_SIZE && (state.phase === 'shop' || state.hand.length > 1 || state.draw.length > 0);
       case 'seal':
       case 'mark':
@@ -1670,14 +2158,30 @@
     }
   }
 
+  function canSelectFortuneTarget(state, id, cardId, chosenIds = []) {
+    return canTargetFortune(state, heldFortune(state, id), cardId, chosenIds, fortuneTargetCards(state));
+  }
+
   function canUseFortune(state, id, selection) {
-    const fortune = heldFortune(state, id);
+    return canApplyFortune(state, heldFortune(state, id), selection, fortuneTargetCards(state));
+  }
+
+  function canSelectPackFortuneTarget(state, id, cardId, chosenIds = []) {
+    return canTargetFortune(state, packedFortune(state, id), cardId, chosenIds, packFortuneTargetCards(state));
+  }
+
+  function canUsePackFortune(state, id, selection) {
+    return canApplyFortune(state, packedFortune(state, id), selection, packFortuneTargetCards(state));
+  }
+
+  function canApplyFortune(state, fortune, selection, candidates = []) {
     if (!fortune) return false;
     const { type, value } = fortune.effect;
-    const count = fortuneTargetCount(id);
+    const count = fortuneTargetCount(fortune.id);
     if (count) {
       const targets = Array.isArray(selection) ? selection : [selection];
-      return targets.length === count && Array.from(targets).every((cardId, index) => canSelectFortuneTarget(state, id, cardId, targets.slice(0, index)));
+      if (targets.length !== count) return false;
+      return Array.from(targets).every((cardId, index) => canTargetFortune(state, fortune, cardId, targets.slice(0, index), candidates));
     }
     if (selection != null) return false;
     if (type === 'coins') return Number.isSafeInteger(state.coins + value) && Number.isSafeInteger(state.earned + value);
@@ -1691,12 +2195,62 @@
     return `${SUITS[card.suit].label} ${rankLabel(card.rank)}`;
   }
 
+  function deckComposition(state) {
+    const ranks = Object.fromEntries(STARTING_RANKS.map(rank => [rank, 0]));
+    const suits = Object.fromEntries(CARD_SUITS.map(suit => [suit, 0]));
+    for (const card of state.deck) {
+      ranks[card.rank]++;
+      suits[card.suit]++;
+    }
+    return { total: state.deck.length, ranks, suits };
+  }
+
+  function remodeledFace(card, { type, value }, source) {
+    if (type === 'suit-set') return { suit: value };
+    if (type === 'suit-next') return { suit: CARD_SUITS[(CARD_SUITS.indexOf(card.suit) + 1) % CARD_SUITS.length] };
+    if (source) return { rank: source.rank };
+    return { rank: card.rank + (type === 'rank-up' ? 1 : -1) };
+  }
+
+  function previewDeckChange(state, id, selection) {
+    return canUseFortune(state, id, selection) ? previewFortuneDeckChange(state, id, selection) : null;
+  }
+
+  function previewPackFortuneDeckChange(state, id, selection) {
+    return canUsePackFortune(state, id, selection) ? previewFortuneDeckChange(state, id, selection) : null;
+  }
+
+  function previewFortuneDeckChange(state, id, selection) {
+    const fortune = fortuneCard(id);
+    if (!FACE_FORTUNES.has(fortune.effect.type) && fortune.effect.type !== 'fuse-rank') return null;
+    const ids = Array.isArray(selection) ? selection : [selection];
+    const target = fortuneTarget(state, ids.at(-1));
+    const source = ids.length === 2 ? fortuneTarget(state, ids[0]) : null;
+    const deck = fortune.effect.type === 'remove' ? state.deck.filter(card => card.id !== target.id)
+      : state.deck.map(card => card.id === target.id ? { ...card, ...remodeledFace(card, fortune.effect, source) } : card);
+    return { before: deckComposition(state), after: deckComposition({ deck }) };
+  }
+
+  function previewPackDeckChange(state, id, replaceCardId) {
+    const allowed = replaceCardId === undefined ? canAddPlayingPack(state, id) : canReplacePlayingPack(state, id, replaceCardId);
+    if (!allowed) return null;
+    const card = packChoice(state, id);
+    const deck = replaceCardId === undefined ? [...state.deck, card]
+      : state.deck.map(old => old.id === replaceCardId ? card : old);
+    return { before: deckComposition(state), after: deckComposition({ deck }) };
+  }
+
   function removeFortuneCard(state, card) {
     const inHand = state.hand.includes(card);
     if (state.searchedCardId === card.id) state.searchedCardId = null;
     for (const pile of ['deck', 'hand', 'draw', 'spent']) state[pile] = state[pile].filter(other => other.id !== card.id);
     if (state.phase === 'play' && inHand) drawCards(state, 1);
     else if (inHand) state.handOrder = liveHandOrder(state.handOrder, state.hand);
+  }
+
+  function sealFortuneTarget(card) {
+    card.seal = true;
+    return { cardId: card.id, before: 0, after: 1, unit: '', detail: `${cardName(card)}获得灯印。` };
   }
 
   function applyCardFortune(state, fortune, selection) {
@@ -1708,42 +2262,63 @@
     if (type === 'remove') {
       const before = state.deck.length;
       removeFortuneCard(state, card);
-      return { cardId, before, after: state.deck.length, unit: '张', detail: `${name}已移出本局牌组。` };
+      return [{ cardId, before, after: state.deck.length, unit: '张', detail: `${name}已移出本局牌组。` }];
     }
-    if (type === 'suit-next') {
-      const index = CARD_SUITS.indexOf(card.suit);
-      const next = (index + 1) % CARD_SUITS.length;
-      card.suit = CARD_SUITS[next];
-      return { cardId, before: index + 1, after: next + 1, unit: '花色', detail: `牌面从${name}变为${cardName(card)}。` };
+    if (type === 'suit-next' || type === 'suit-set') {
+      const before = CARD_SUITS.indexOf(card.suit) + 1;
+      Object.assign(card, remodeledFace(card, fortune.effect));
+      return [{ cardId, before, after: CARD_SUITS.indexOf(card.suit) + 1, unit: '花色', detail: `牌面从${name}变为${cardName(card)}。` }];
     }
-    if (type === 'copy-rank' || type === 'rank-up' || type === 'rank-down') {
+    const source = targets.length === 2 ? fortuneTarget(state, targets[0]) : null;
+    if (type === 'move-enchantment') {
+      const key = source.seal ? 'seal' : source.mark ? 'mark' : 'finish';
+      const enchantment = key === 'seal' ? '灯印' : (key === 'mark' ? MARKS : FINISHES)[source[key]].name;
+      card[key] = source[key];
+      if (key === 'seal') source.seal = false;
+      else delete source[key];
+      return [
+        { cardId: source.id, before: 1, after: 0, unit: '', detail: `${cardName(source)}移除了${enchantment}。` },
+        { cardId, before: 0, after: 1, unit: '', detail: `${name}获得${enchantment}。` },
+      ];
+    }
+    if (type === 'twin-seal') return [sealFortuneTarget(source), sealFortuneTarget(card)];
+    if (type === 'copy-rank' || type === 'fuse-rank' || type === 'rank-up' || type === 'rank-down') {
       const before = card.rank;
-      const source = type === 'copy-rank' ? fortuneTarget(state, targets[0]) : null;
-      card.rank = source ? source.rank : before + (type === 'rank-up' ? 1 : -1);
+      Object.assign(card, remodeledFace(card, fortune.effect, source));
       const detail = source ? `把${cardName(source)}的点数复制到${name}，变为${cardName(card)}。` : `牌面从${name}变为${cardName(card)}。`;
-      return { cardId, before, after: card.rank, unit: '点数', detail };
+      const changes = [{ cardId, before, after: card.rank, unit: '点数', detail }];
+      if (type === 'fuse-rank') changes.push(sealFortuneTarget(card));
+      return changes;
     }
+    if (type === 'seal') return [sealFortuneTarget(card)];
     card[type] = value;
     const table = type === 'mark' ? MARKS : FINISHES;
-    const detail = type === 'seal' ? `${name}获得灯印。` : `${name}获得${table[value].name}。`;
-    return { cardId, before: 0, after: 1, unit: '', detail };
+    return [{ cardId, before: 0, after: 1, unit: '', detail: `${name}获得${table[value].name}。` }];
   }
 
   function useFortune(state, id, selection, slot) {
     if (!canUseFortune(state, id, selection)) return false;
     const position = slot === undefined ? state.fortunes.indexOf(id) : slot;
     if (!Number.isSafeInteger(position) || position < 0 || state.fortunes[position] !== id) return false;
-    const fortune = fortuneCard(id);
-    const { type, value } = fortune.effect;
     state.fortunes.splice(position, 1);
+    applyFortune(state, fortuneCard(id), selection);
+    return true;
+  }
+
+  function applyFortune(state, fortune, selection) {
+    const { id, effect: { type, value } } = fortune;
+    const source = `useFortune.${id}`;
+    if (fortuneTargetCount(id)) {
+      for (const { cardId, before, after, unit, detail } of applyCardFortune(state, fortune, selection)) {
+        state.pendingTrace.push({ ...traceStep('fortune', fortune.name, detail, source, before, after, unit), cardId });
+      }
+      return;
+    }
     let before = 0;
     let after = 0;
     let unit = '';
     let detail = fortune.description;
-    let cardId;
-    if (fortuneTargetCount(id)) {
-      ({ cardId, before, after, unit, detail } = applyCardFortune(state, fortune, selection));
-    } else if (type === 'coins') {
+    if (type === 'coins') {
       before = state.coins;
       state.coins += value;
       state.earned += value;
@@ -1766,10 +2341,7 @@
       detail = `${HAND_BY_ID[value].name}星图升至 ${after} 级。`;
       unit = '级';
     }
-    const step = traceStep('fortune', fortune.name, detail, `useFortune.${id}`, before, after, unit);
-    if (cardId) step.cardId = cardId;
-    state.pendingTrace.push(step);
-    return true;
+    state.pendingTrace.push(traceStep('fortune', fortune.name, detail, source, before, after, unit));
   }
 
   function currentOffer(state, id) {
@@ -1779,6 +2351,7 @@
   }
 
   function effectiveOfferPrice(state, offer) {
+    if (offer.kind === 'pack' && offer.id === 'pack-fog' && state.skipRewards?.giftPack) return 0;
     return offer.kind === 'companion' ? Math.max(0, offer.price - (state.skipRewards?.hireCredit || 0)) : offer.price;
   }
 
@@ -1798,15 +2371,30 @@
     const price = effectiveOfferPrice(state, offer);
     const forecast = {
       ...snapshot,
+      deckSize: snapshot.deckSize ?? state.deck.length,
       singleEnchantment: true,
       simpleStations: true,
       companions: state.companions,
       companionGrowth: state.companionGrowth,
     };
     const before = replayComparison(forecast, forecast.companions, COMPARISON_VERSION);
+    const pivotCards = pairPivotCandidate(state, offer) && pairPivotCards(state);
+    const pivotForecast = pivotCards && {
+      ...forecast,
+      cards: pivotCards,
+      luckKey: undefined,
+      deckSize: state.deck.length,
+      keptCards: [],
+      searchedCardId: null,
+      pendingTrace: [],
+      upgrades: state.upgrades,
+      planetLevels: state.planetLevels,
+    };
+    const pivotBefore = pivotForecast && replayComparison(pivotForecast, forecast.companions, COMPARISON_VERSION);
     const choices = ownedId === undefined ? state.companions : [ownedId];
     const tier = offer.recommendation === 'duo' ? completedTier(state, offer) : 0;
     const partner = !tier && marketBuildFit(state, offer)?.partnerId;
+    const upgradeReader = id === SEAL_UPGRADE && state.companions.includes('rabbit-seal-reader');
     let best = null;
     let bestKeepsBuild = false;
     for (const sellId of choices) {
@@ -1814,45 +2402,59 @@
       const coins = state.coins + companionRefund(sellId);
       if (!canSell(state, 'companion', sellId, slot) || coins < price) continue;
       const remaining = state.companions.filter(held => held !== sellId);
-      const keepsBuild = tier > 0 ? completedTier({ ...state, coins, companions: remaining }, offer) >= tier
+      const keepsBuild = upgradeReader ? sellId === 'rabbit-seal-reader'
+        : tier > 0 ? completedTier({ ...state, coins, companions: remaining }, offer) >= tier
         : partner !== sellId || Boolean(marketBuildFit({ ...state, companions: remaining }, offer)?.partnerId);
       // A newly recruited companion is added at the end of the lineup.
       const companions = [...remaining, id];
       const after = replayComparison({ ...forecast, companions }, companions, COMPARISON_VERSION);
       const growthLost = state.companionGrowth[sellId] || 0;
-      const scoresBetter = best && (after.score > best.after || (after.score === best.after && growthLost < best.growthLost));
+      const pivotAfter = pivotForecast && replayComparison({ ...pivotForecast, companions }, companions, COMPARISON_VERSION);
+      const score = pivotAfter ? pivotAfter.score : after.score;
+      const bestScore = best?.pivot?.after ?? best?.after;
+      const scoresBetter = best && (score > bestScore || (score === bestScore &&
+        (after.score > best.after || (after.score === best.after && growthLost < best.growthLost))));
       if (!best || (keepsBuild && !bestKeepsBuild) || (keepsBuild === bestKeepsBuild && scoresBetter)) {
         best = { before: before.score, after: after.score, growthLost, handName: before.hand.name, bought: id, sold: sellId };
+        if (pivotAfter) best.pivot = { handName: pivotBefore.hand.name, before: pivotBefore.score, after: pivotAfter.score };
         bestKeepsBuild = keepsBuild;
       }
     }
     return best;
   }
 
-  function purchasableOffer(state, id) {
+  function purchasableOffer(state, id, replaceSlot) {
     const offer = currentOffer(state, id);
     if (!offer || state.pack || !Number.isSafeInteger(state.coins) || state.coins < effectiveOfferPrice(state, offer)) return null;
     const { kind } = offer;
     if (!knownId(SHOP_CATALOG, kind) || !knownId(SHOP_CATALOG[kind], id)) return null;
     const entry = SHOP_CATALOG[kind][id];
+    if (replaceSlot !== undefined && ((kind !== 'fortune' && kind !== 'planet') || state.fortunes.length !== fortuneCapacity(state) ||
+        !Number.isInteger(replaceSlot) || replaceSlot < 0 || replaceSlot >= fortuneCapacity(state) || state.fortunes[replaceSlot] === id)) return null;
     if (kind === 'companion') {
       const available = !challengeFor(state)?.banCompanions && state.companions.length < MAX_COMPANIONS && !state.companions.includes(id) && companionInMode(state.mode, entry);
       return available ? offer : null;
     }
     if (state.mode !== 'blind') return null;
     if (kind === 'pass') return !state.passes.includes(id) && passAllowed(state, entry) ? offer : null;
-    if (kind === 'pack') return hasPackSpace(state, entry) &&
-      (entry.pool === 'playing' || packPool(state, entry).length >= PACK_CHOICE_COUNT) ? offer : null;
-    if (state.fortunes.length >= MAX_FORTUNES) return null;
+    if (kind === 'pack') {
+      if (!hasPackSpace(state, entry)) return null;
+      if (entry.pool === 'playing') {
+        return state.deck.length < MAX_DECK_SIZE || state.coins >= effectiveOfferPrice(state, offer) + PLAYING_REPLACEMENT_COST ? offer : null;
+      }
+      return packPool(state, entry).length >= PACK_CHOICE_COUNT ? offer : null;
+    }
+    if (state.fortunes.length >= fortuneCapacity(state) && replaceSlot === undefined) return null;
     return consumableAllowed(state, entry) ? offer : null;
   }
 
-  function canBuy(state, id) {
-    return Boolean(purchasableOffer(state, id));
+  function canBuy(state, id, options) {
+    return Boolean(purchasableOffer(state, id, options?.replaceSlot));
   }
 
-  function buy(state, id) {
-    const offer = purchasableOffer(state, id);
+  function buy(state, id, options) {
+    const replaceSlot = options?.replaceSlot;
+    const offer = purchasableOffer(state, id, replaceSlot);
     if (!offer) return false;
     const price = effectiveOfferPrice(state, offer);
     if (offer.kind === 'companion') {
@@ -1865,7 +2467,14 @@
           'SKIP_REWARDS.hire-credit', offer.price, price, '枚'));
       }
     } else if (offer.kind === 'pass') state.passes.push(id);
-    else if (offer.kind === 'pack') state.pack = { id, choices: packChoices(state, PACKS[id]), stockVersion: PACK_STOCK_VERSION };
+    else if (offer.kind === 'pack') {
+      state.pack = { id, choices: packChoices(state, PACKS[id]), stockVersion: PACK_STOCK_VERSION };
+      if (id === 'pack-fog' && state.skipRewards.giftPack) {
+        state.skipRewards.giftPack = 0;
+        appendSkipTrace(state, skipRewardInfo('free-workshop'), 0, 1, '包');
+      }
+    }
+    else if (replaceSlot !== undefined) state.fortunes[replaceSlot] = id;
     else state.fortunes.push(id);
     state.coins -= price;
     offer.sold = true;
@@ -1876,33 +2485,62 @@
     if (state?.phase !== 'shop' || state.mode !== 'blind' || !state.pack?.choices?.includes(id)) return null;
     const pack = PACKS[state.pack.id];
     if (!pack) return null;
-    if (pack.pool === 'playing') return playingPackCards(state, pack).find(card => card.id === id) || null;
+    if (pack.pool === 'playing') return playingPackCards(state, pack, state.pack.stockVersion).find(card => card.id === id) || null;
     return pack.pool === 'companion' ? COMPANIONS[id] || null : fortuneCard(id);
   }
 
-  function takePack(state, id, replaceSlot) {
+  function openPlayingPackChoice(state, id) {
+    const pack = PACKS[state?.pack?.id];
+    return state?.phase === 'shop' && state.mode === 'blind' && pack?.pool === 'playing' &&
+      state.pack.choices?.includes(id) === true && hasPackSpace(state, pack);
+  }
+
+  function canAddPlayingPack(state, id) {
+    return openPlayingPackChoice(state, id) && state.deck.length < MAX_DECK_SIZE;
+  }
+
+  function playingPackReplacement(state, cardId) {
+    if (typeof cardId !== 'string' || !Number.isSafeInteger(state.coins) || state.coins < PLAYING_REPLACEMENT_COST) return null;
+    const deckIndex = state.deck.findIndex(card => card.id === cardId);
+    if (deckIndex < 0 || hasEnchantment(state.deck[deckIndex])) return null;
+    const pile = ['hand', 'draw', 'spent'].find(key => state[key].some(card => card.id === cardId));
+    return pile ? { deckIndex, pile, index: state[pile].findIndex(card => card.id === cardId) } : null;
+  }
+
+  function canReplacePlayingPack(state, id, cardId) {
+    return openPlayingPackChoice(state, id) && Boolean(playingPackReplacement(state, cardId));
+  }
+
+  function takePack(state, id, selection) {
     if (state?.phase !== 'shop' || state.mode !== 'blind' || !state.pack) return false;
     if (id === null) {
-      if (replaceSlot !== undefined) return false;
+      if (selection !== undefined) return false;
     } else {
       const card = packChoice(state, id);
       const pack = PACKS[state.pack.id];
       if (!card || !hasPackSpace(state, pack)) return false;
       if (pack.pool === 'playing') {
-        if (replaceSlot !== undefined) return false;
-        state.deck.push(card);
-        state.draw.push(card);
+        const { packRole, ...picked } = card;
+        if (selection === undefined) {
+          if (state.deck.length >= MAX_DECK_SIZE) return false;
+          state.deck.push(picked);
+          state.draw.push(picked);
+        } else {
+          const replacement = playingPackReplacement(state, selection);
+          if (!replacement) return false;
+          const { deckIndex, pile, index } = replacement;
+          state.deck[deckIndex] = picked;
+          state[pile][index] = picked;
+          state.handOrder = state.handOrder.map(cardId => cardId === selection ? picked.id : cardId);
+          if (state.searchedCardId === selection) state.searchedCardId = null;
+          state.coins -= PLAYING_REPLACEMENT_COST;
+        }
       } else if (pack.pool === 'companion') {
-        if (replaceSlot !== undefined || state.companions.includes(id) || !companionInMode(state.mode, card)) return false;
+        if (selection !== undefined || state.companions.includes(id) || !companionInMode(state.mode, card)) return false;
         state.companions.push(id);
-      } else if (!consumableAllowed(state, card)) {
-        return false;
-      } else if (state.fortunes.length === MAX_FORTUNES) {
-        if (!Number.isInteger(replaceSlot) || replaceSlot < 0 || replaceSlot >= MAX_FORTUNES) return false;
-        state.fortunes[replaceSlot] = id;
       } else {
-        if (replaceSlot !== undefined) return false;
-        state.fortunes.push(id);
+        if (!canUsePackFortune(state, id, selection)) return false;
+        applyFortune(state, card, selection);
       }
     }
     state.pack = null;
@@ -1972,6 +2610,8 @@
     if (state.phase !== 'shop' || state.pack || !routes.length) return false;
     state.skipRewards.marketRerolls = 0;
     state.skipRewards.hireCredit = 0;
+    state.skipRewards.giftPack = 0;
+    state.skipRewards.recruitFamily = null;
     openRoutes(state, routes);
     return true;
   }
@@ -2024,6 +2664,17 @@
     }));
   }
 
+  function upcomingTerminal(state) {
+    if (state?.phase !== 'shop' || state.mode !== 'blind') return null;
+    const first = state.round + 1;
+    const end = Math.ceil(first / BLINDS_PER_CHAPTER) * BLINDS_PER_CHAPTER;
+    for (let round = first; round <= end; round++) {
+      const stage = stageOptions(state, round).find(option => option.blindType === 'boss');
+      if (stage) return stageInfo(stage, state);
+    }
+    return null;
+  }
+
   function continueAfterWin(state) {
     if (state.phase !== 'won' || state.mode !== 'blind' || state.endless || state.round !== totalRounds(state) || !ENDLESS_BLINDS.length) return false;
     state.endless = true;
@@ -2069,7 +2720,9 @@
     if (!Number.isInteger(shopRerolls) || shopRerolls < 0 || shopRerolls > (mode === 'blind' ? REROLL_COSTS.length : 0)) return null;
     if (skipRewards.steadyBase && raw.phase !== 'play') return null;
     if (skipRewards.bounty && (!['play', 'payout'].includes(raw.phase) || stage.blindType !== 'boss')) return null;
-    if ((skipRewards.marketRerolls || skipRewards.hireCredit) && !['play', 'payout', 'shop', 'won'].includes(raw.phase)) return null;
+    if ((skipRewards.marketRerolls || skipRewards.hireCredit || skipRewards.giftPack || skipRewards.recruitFamily) &&
+        !['play', 'payout', 'shop', 'won'].includes(raw.phase)) return null;
+    if ((skipRewards.giftPack || skipRewards.recruitFamily) && (!raw.marketRewards || (skipRewards.recruitFamily && challenge?.banCompanions))) return null;
     if ((raw.phase === 'shop' && skipRewards.marketRerolls + shopRerolls > REROLL_COSTS.length) || (skipRewards.hireCredit && challenge?.banCompanions)) return null;
     if (raw.nextSwaps > Math.max(0, Math.min(MAX_SWAPS, challenge?.swapLimit ?? MAX_SWAPS) - 2)) return null;
     const minimumDeckSize = mode === 'blind' ? MIN_DECK_SIZE : BASE_CARD_IDS.size;
@@ -2083,11 +2736,11 @@
       if (boughtRound > raw.round || claimedPackRounds.has(boughtRound)) return null;
       claimedPackRounds.add(boughtRound);
     }
-    const deck = new Map(raw.deck.map(card => [card.id, normalizeEnchantment(card)]));
+    const deck = new Map(raw.deck.map(card => [card.id, { ...card }]));
     if (deck.size !== raw.deck.length) return null;
     const piles = ['hand', 'draw', 'spent'];
     if (!piles.every(key => Array.isArray(raw[key]) && raw[key].every(card => card && deck.has(card.id)))) return null;
-    if (raw.hand.length > HAND_SIZE || (raw.phase === 'play' && !raw.hand.length && !pendingDraw)) return null;
+    if (raw.hand.length > handCapacity(raw) || (raw.phase === 'play' && !raw.hand.length && !pendingDraw)) return null;
     const ids = piles.flatMap(key => raw[key].map(card => card.id));
     if (ids.length !== deck.size || new Set(ids).size !== deck.size) return null;
     if (!validLastHand(raw.lastHand)) return null;
@@ -2096,16 +2749,16 @@
     const redrawSeekUsed = raw.redrawSeekUsed ?? false;
     const searchedCardId = raw.searchedCardId ?? null;
     const companionUsed = raw.companionUsed ?? {};
-    if (!validCompanionGrowth(companionGrowth, raw.companions) || typeof redrawSeekUsed !== 'boolean' || (redrawSeekUsed && !swapsUsed)) return null;
+    if (!validCompanionGrowth(companionGrowth, raw.companions, null) || typeof redrawSeekUsed !== 'boolean' || (redrawSeekUsed && !swapsUsed)) return null;
     if (searchedCardId !== null && (!redrawSeekUsed || raw.phase !== 'play' || !raw.hand.some(card => card.id === searchedCardId))) return null;
-    if (!validCompanionUsage(companionUsed)) return null;
+    if (!validCompanionUsage(companionUsed, null)) return null;
     const fortunes = raw.fortunes ?? [];
     const passes = raw.passes ?? [];
     const pack = raw.pack ?? null;
     const savedTrace = raw.pendingTrace ?? [];
     const settlements = raw.settlements ?? [];
-    if (!validInventory(fortunes, FORTUNE_INVENTORY, mode === 'blind' ? MAX_FORTUNES : 0)) return null;
     if (!validLoadout(passes, PASSES, mode === 'blind' ? Object.keys(PASSES).length : 0) || !passes.every(id => passAllowed(raw, PASSES[id]))) return null;
+    if (!validInventory(fortunes, FORTUNE_INVENTORY, mode === 'blind' ? fortuneCapacity(raw) : 0)) return null;
     if (!validTrace(savedTrace)) return null;
     const pendingTrace = savedTrace.filter(step => step.kind === 'companionRedraw' || isShopDiscount(step) || isSkipRewardStep(step) || (step.kind === 'fortune' &&
       !(step.source === 'useFortune.fortune-ember' && step.unit === '格') &&
@@ -2126,13 +2779,16 @@
     const offers = raw.offers.filter(offer => !RETIRED_OFFER_KINDS.has(offer?.kind) &&
       (offer?.kind !== 'companion' || !knownId(COMPANIONS, offer.id) || companionInMode(mode, COMPANIONS[offer.id])));
     if (!offers.every(validOffer) || (raw.last !== null && !validResult(raw.last))) return null;
+    const reserved = offers.filter(offer => offer.recruitedStock);
+    if (reserved.length > 1 || (reserved.length && (!raw.marketRewards ||
+        (raw.phase === 'shop' && COMPANIONS[reserved[0].id].family !== skipRewards.recruitFamily)))) return null;
     // The legacy shelf was wider. Keep already stocked and sold IDs valid for its remaining visit.
     const shelfCount = mode === 'blind' ? shopRerolls + 1 : 0;
     const stockedCompanions = mode === 'blind' ? shelfCompanions(offers) : [];
     const stockedConsumables = mode === 'blind' ? shelfConsumables(offers) : [];
     const shopSeenCompanions = raw.shopSeenCompanions === undefined ? stockedCompanions : raw.shopSeenCompanions;
     const shopSeenConsumables = raw.shopSeenConsumables === undefined ? stockedConsumables : raw.shopSeenConsumables;
-    if (!validLoadout(shopSeenCompanions, COMPANIONS, LEGACY_SHELF_COMPANIONS * shelfCount) ||
+    if (!validLoadout(shopSeenCompanions, COMPANIONS, LEGACY_SHELF_COMPANIONS * shelfCount + reserved.length) ||
         !stockedCompanions.every(id => shopSeenCompanions.includes(id))) return null;
     if (!validLoadout(shopSeenConsumables, FORTUNE_INVENTORY, LEGACY_SHELF_CONSUMABLES * shelfCount) ||
         !stockedConsumables.every(id => shopSeenConsumables.includes(id))) return null;
@@ -2149,7 +2805,10 @@
     }
     const handOrder = liveHandOrder(raw.handOrder, raw.hand);
     const { relics, items, armedItem, lantern, comparisonVersion, ...saved } = raw;
-    const state = { ...saved, buildRules: BUILD_RULES_VERSION, tutorial: raw.tutorial ?? true, mode, deckId, challengeId, endless, fortunes, passes, pack, pendingDraw, pendingTrace, planetLevels, handOrder, skipped, companionGrowth, companionUsed, redrawSeekUsed, searchedCardId, skipRewards,
+    const currentGrowth = Object.fromEntries(Object.entries(companionGrowth)
+      .filter(([id]) => COMPANIONS[id].grow).map(([id, count]) => [id, Math.min(count, COMPANIONS[id].growthCap)]));
+    const currentUsage = Object.fromEntries(Object.entries(companionUsed).filter(([id]) => STATION_SUPPORT.has(COMPANIONS[id].special)));
+    const state = { ...saved, buildRules: BUILD_RULES_VERSION, tutorial: raw.tutorial ?? true, mode, deckId, challengeId, endless, fortunes, passes, pack, pendingDraw, pendingTrace, planetLevels, handOrder, skipped, companionGrowth: currentGrowth, companionUsed: currentUsage, redrawSeekUsed, searchedCardId, skipRewards,
       swapsUsed, shopRerolls, shopSeenCompanions, shopSeenConsumables, repairProgress, payout, deck: [...deck.values()], offers: offers.map(restoreOffer), last: restoreResult(raw.last),
       settlements: settlements.map(restoreSettlement), stage, routes: routes.map(option => stageInfo(option, raw)) };
     if (pack !== null && !validPack(state)) return null;
@@ -2170,7 +2829,7 @@
     if (submitted.length !== last.cards.length || submitted.some((card, index) => card.id !== last.cards[index].id)) return false;
     if (pendingDraw) {
       return !state.payout && !state.cleared.includes(stage.id) && state.score < stage.target &&
-        pendingDraw === Math.min(last.cards.length, state.draw.length) && state.hand.length + pendingDraw <= HAND_SIZE;
+        pendingDraw === Math.min(last.cards.length, state.draw.length) && state.hand.length + pendingDraw <= handCapacity(state);
     }
     const checkpoint = state.history.at(-1);
     if (!state.payout || state.score < stage.target || state.cleared.at(-1) !== stage.id || checkpoint?.stageId !== stage.id ||
@@ -2188,7 +2847,8 @@
   function validCard(card) {
     return card && typeof card.suit === 'string' && Object.hasOwn(SUITS, card.suit) && Number.isInteger(card.rank) && card.rank >= MIN_RANK && card.rank <= MAX_RANK
       && (BASE_CARD_IDS.has(card.id) || packedCardRound(card.id) !== null) && typeof card.seal === 'boolean'
-      && (card.mark === undefined || knownId(MARKS, card.mark)) && (card.finish === undefined || knownId(FINISHES, card.finish));
+      && (card.mark === undefined || knownId(MARKS, card.mark)) && (card.finish === undefined || knownId(FINISHES, card.finish))
+      && Number(card.seal) + Number(Boolean(card.mark)) + Number(Boolean(card.finish)) <= 1;
   }
 
   function validLastHand(id) {
@@ -2225,13 +2885,14 @@
 
   function validSkipModifiers(rewards, mode) {
     if (!rewards || typeof rewards !== 'object' || Array.isArray(rewards)) return false;
-    const { extraPlays, firstBase, steadyBase = 0, marketRerolls = 0, hireCredit = 0, bounty = 0 } = rewards;
+    const { extraPlays, firstBase, steadyBase = 0, marketRerolls = 0, hireCredit = 0, bounty = 0, giftPack = 0, recruitFamily = null } = rewards;
     return [0, LEGACY_SKIP_AMOUNTS['extra-play'], SKIP_REWARDS['extra-play'].amount].includes(extraPlays) &&
       [0, LEGACY_SKIP_AMOUNTS['first-base'], SKIP_REWARDS['first-base'].amount].includes(firstBase) &&
       [0, SKIP_REWARDS['steady-fire'].amount].includes(steadyBase) &&
       Number.isInteger(marketRerolls) && marketRerolls >= 0 && marketRerolls <= REROLL_COSTS.length &&
       [0, SKIP_REWARDS['hire-credit'].amount].includes(hireCredit) && [0, SKIP_REWARDS['terminus-bounty'].amount].includes(bounty) &&
-      (mode === 'blind' || ![extraPlays, firstBase, steadyBase, marketRerolls, hireCredit, bounty].some(Boolean));
+      [0, 1].includes(giftPack) && (recruitFamily === null || (recruitFamily !== 'utility' && knownId(COMPANION_FAMILIES, recruitFamily))) &&
+      (mode === 'blind' || ![extraPlays, firstBase, steadyBase, marketRerolls, hireCredit, bounty, giftPack, recruitFamily].some(Boolean));
   }
 
   function validSkipQueue(state, rewards, skipped, skippedRounds) {
@@ -2257,7 +2918,11 @@
         const amount = Math.min(legacy ? LEGACY_SKIP_AMOUNTS[gift.id] : reward.amount, cap - nextBlindSwaps(state) - state.nextSwaps);
         if (amount < 1 || (!legacy && gift.amount !== amount)) return false;
       } else if (!legacy && gift.amount !== reward.amount) return false;
-      if (reward.timing === 'market' && (!stageOptions(state, round + 2).length || (reward.kind === 'hireCredit' && challengeFor(state)?.banCompanions))) return false;
+      if (reward.kind === 'recruitFamily') {
+        if (!state.marketRewards || gift.family === 'utility' || !knownId(COMPANION_FAMILIES, gift.family)) return false;
+      } else if (gift.family !== undefined) return false;
+      if (reward.timing === 'market' && (!stageOptions(state, round + 2).length ||
+          (['hireCredit', 'recruitFamily'].includes(reward.kind) && challengeFor(state)?.banCompanions))) return false;
       previousRound = round;
     }
     return true;
@@ -2267,6 +2932,8 @@
     const { mode = 'classic', deckId = 'standard', challengeId = null, endless = false } = state;
     if (typeof endless !== 'boolean' || (state.stationTactics !== undefined && typeof state.stationTactics !== 'boolean') ||
         (state.stationTactics && mode !== 'blind')) return false;
+    if (state.marketRewards !== undefined && (typeof state.marketRewards !== 'boolean' || (state.marketRewards && mode !== 'blind'))) return false;
+    if (state.terminalRules !== undefined && (![TERMINAL_RULE_VERSION, BONUS_TERMINAL_RULE_VERSION].includes(state.terminalRules) || mode !== 'blind' || !state.stationTactics)) return false;
     if (mode === 'classic') return deckId === 'standard' && challengeId === null && !endless;
     if (mode !== 'blind' || !knownId(DECKS, deckId)) return false;
     if (endless && (!ENDLESS_BLINDS.length || state.round < totalRounds(state))) return false;
@@ -2294,16 +2961,23 @@
     return validInventory(ids, catalog, max) && new Set(ids).size === ids.length;
   }
 
-  function validCompanionGrowth(growth, companions) {
+  function validCompanionGrowth(growth, companions, version) {
     return growth && typeof growth === 'object' && !Array.isArray(growth) &&
-      Object.entries(growth).every(([id, count]) => companions.includes(id) && COMPANIONS[id].grow &&
-        Number.isSafeInteger(count) && count >= 0 && count <= COMPANIONS[id].growthCap);
+      Object.entries(growth).every(([id, count]) => {
+        if (!companions.includes(id) || !Number.isSafeInteger(count) || count < 0) return false;
+        const accepts = card => card?.grow && count <= card.growthCap;
+        return version === null ? accepts(COMPANIONS[id]) || accepts(VARIETY_COMPANIONS[id]) || accepts(PRE_PLAYED_COMPANIONS[id])
+          : accepts(companionBalance(id, version));
+      });
   }
 
-  function validCompanionUsage(used) {
+  function validCompanionUsage(used, version) {
     return used && typeof used === 'object' && !Array.isArray(used) &&
-      Object.entries(used).every(([id, value]) => value === true && knownId(COMPANIONS, id) &&
-        STATION_SUPPORT.has(COMPANIONS[id].special));
+      Object.entries(used).every(([id, value]) => {
+        if (value !== true || !knownId(COMPANIONS, id)) return false;
+        return version === null ? STATION_SUPPORT.has(COMPANIONS[id].special) || STATION_SUPPORT.has(PRE_PLAYED_COMPANIONS[id]?.special)
+          : STATION_SUPPORT.has(companionBalance(id, version)?.special);
+      });
   }
 
   function validInventory(ids, catalog, max) {
@@ -2314,11 +2988,15 @@
     if (!offer || !knownId(SHOP_CATALOG, offer.kind) || !knownId(SHOP_CATALOG[offer.kind], offer.id)) return false;
     return ['id', 'name', 'description', 'art'].every(key => typeof offer[key] === 'string') &&
       Number.isSafeInteger(offer.price) && offer.price > 0 && typeof offer.sold === 'boolean' &&
-      (offer.recommendation === undefined || (offer.kind === 'companion' && ['duo', 'archetype'].includes(offer.recommendation)));
+      (offer.recruitedStock === undefined || (offer.recruitedStock === true && offer.kind === 'companion')) &&
+      (offer.recommendation === undefined || (offer.kind === 'companion' && ['duo', 'archetype', 'pivot'].includes(offer.recommendation)));
   }
 
   function restoreOffer(offer) {
-    if (offer.kind === 'companion') return { ...companionOffer(COMPANIONS[offer.id], offer.sold, offer.recommendation), price: offer.price };
+    if (offer.kind === 'companion') return {
+      ...companionOffer(COMPANIONS[offer.id], offer.sold, offer.recommendation), price: offer.price,
+      ...(offer.recruitedStock && { recruitedStock: true }),
+    };
     const { name, description, target } = SHOP_CATALOG[offer.kind][offer.id];
     return { ...offer, name, description, ...(target && { target }) };
   }
@@ -2328,19 +3006,15 @@
     if (state.mode !== 'blind' || state.phase !== 'shop' || !knownId(PACKS, id) || !hasPackSpace(state, PACKS[id])) return false;
     if (!state.offers.some(offer => offer.kind === 'pack' && offer.id === id && offer.sold)) return false;
     if (!Array.isArray(choices) || choices.length !== PACK_CHOICE_COUNT) return false;
-    if (stockVersion !== undefined && stockVersion !== 2 && stockVersion !== PACK_STOCK_VERSION) return false;
-    const pack = PACKS[id];
-    const matches = expected => expected.length === PACK_CHOICE_COUNT && expected.every((choice, index) => choice === choices[index]);
-    const version = stockVersion ?? 1;
-    return matches(packChoices(state, pack, { stockVersion: version })) ||
-      (version === 1 && ['fortune', 'mixed'].includes(pack.pool) &&
-        matches(packChoices(state, pack, { stockVersion: version, includeFaceFortunes: false })));
+    if (![PRE_DECKBUILD_PACK_STOCK, PRE_OPEN_USE_PACK_STOCK, PACK_STOCK_VERSION].includes(stockVersion)) return false;
+    const expected = packChoices(state, PACKS[id], stockVersion);
+    return expected.length === PACK_CHOICE_COUNT && expected.every((choice, index) => choice === choices[index]);
   }
 
   function validResult(result) {
     return result && typeof result.hand?.id === 'string' && validLastHand(result.hand.id) && typeof result.hand.name === 'string' &&
       ['score', 'base', 'cardPoints', 'bonus', 'factor'].every(key => Number.isSafeInteger(result[key])) &&
-      Array.isArray(result.cards) && result.cards.every(validCard) && validScoringCards(result.cards, result.scoringCards) && Array.isArray(result.effects) &&
+      Array.isArray(result.cards) && result.cards.every(validCard) && validScoringCards(result.cards, result.scoringCards, result.hand.name) && Array.isArray(result.effects) &&
       result.effects.every(effect => effect && typeof effect.label === 'string' && Number.isSafeInteger(effect.amount)) &&
       (result.trace === undefined || validTrace(result.trace));
   }
@@ -2365,10 +3039,13 @@
     });
   }
 
-  function validScoringCards(cards, scoringCards) {
+  function validScoringCards(cards, scoringCards, handName) {
     if (scoringCards === undefined) return true;
     if (!cards.length || cards.length > MAX_SELECTION || new Set(cards.map(card => card.id)).size !== cards.length) return false;
-    return sameCards(classifyHand(cards).scoringCards, scoringCards);
+    const current = classifyHand(cards);
+    if (current.hand.name === handName) return sameCards(current.scoringCards, scoringCards);
+    const legacy = classifyHand(cards, undefined, false);
+    return legacy.hand.name === handName && sameCards(legacy.scoringCards, scoringCards);
   }
 
   function validTrace(trace) {
@@ -2381,7 +3058,7 @@
   function isShopDiscount(step) {
     if (step.kind !== 'companionUtility' || step.unit !== '枚' || step.status !== 'applied') return false;
     const [group, id, member] = step.source.split('.');
-    return group === 'COMPANIONS' && member === 'special' && knownId(COMPANIONS, id) && COMPANIONS[id].special === 'firstRerollDiscount';
+    return group === 'COMPANIONS' && member === 'special' && knownId(PRE_PLAYED_COMPANIONS, id) && PRE_PLAYED_COMPANIONS[id].special === 'firstRerollDiscount';
   }
 
   function isSkipRewardStep(step) {
@@ -2389,7 +3066,7 @@
     const id = step.source.slice('SKIP_REWARDS.'.length);
     if (!knownId(SKIP_REWARDS, id)) return false;
     const { kind, amount } = SKIP_REWARDS[id];
-    const unit = { coins: '枚', planet: '级', hand: '次', redraw: '次', seal: '张', marketRerolls: '次', hireCredit: '枚', bounty: '枚' }[kind];
+    const unit = { coins: '枚', planet: '级', hand: '次', redraw: '次', seal: '张', marketRerolls: '次', hireCredit: '枚', bounty: '枚', giftPack: '包', recruitFamily: '位' }[kind];
     if (step.unit !== unit) return false;
     const difference = step.after - step.before;
     if (kind === 'marketRerolls') return difference === -1 && step.before >= 1 && step.before <= amount;
@@ -2401,15 +3078,18 @@
   function validSettlement(entry) {
     return entry && Number.isSafeInteger(entry.play) && Number.isSafeInteger(entry.round) && typeof entry.stageName === 'string' &&
       typeof entry.handName === 'string' && Number.isSafeInteger(entry.score) && Array.isArray(entry.cards) &&
-      entry.cards.every(validCard) && validScoringCards(entry.cards, entry.scoringCards) && validTrace(entry.steps);
+      entry.cards.every(validCard) && validScoringCards(entry.cards, entry.scoringCards, entry.handName) && validTrace(entry.steps);
   }
 
   function validComparison(snapshot) {
-    if (!snapshot || !Number.isInteger(snapshot.version) || snapshot.version < 1 ||
-      snapshot.version > COMPARISON_VERSION || !Number.isInteger(snapshot.round)) return false;
+    if (snapshot?.version !== COMPARISON_VERSION || !Number.isInteger(snapshot.round)) return false;
     if (snapshot.buildRules !== BUILD_RULES_VERSION) return false;
     if (snapshot.singleEnchantment !== undefined && snapshot.singleEnchantment !== true) return false;
     if (snapshot.simpleStations !== undefined && snapshot.simpleStations !== true) return false;
+    if (snapshot.hiddenHands !== undefined && snapshot.hiddenHands !== true) return false;
+    if (snapshot.luckKey !== undefined && (snapshot.version <= STRATEGY_COMPARISON ||
+        !Number.isSafeInteger(snapshot.luckKey) || snapshot.luckKey <= 0 || snapshot.luckKey > 0xffffffff)) return false;
+    if (snapshot.terminalRules !== undefined && snapshot.version <= PLAYED_COMPARISON) return false;
     if (!validRunConfig(snapshot)) return false;
     if (!stageOptions(snapshot, snapshot.round).some(stage => stage.id === snapshot.stage?.id)) return false;
     const { rules, hands, target } = snapshot.stage;
@@ -2421,7 +3101,9 @@
     if (!Array.isArray(snapshot.cards) || !snapshot.cards.length || snapshot.cards.length > MAX_SELECTION || !snapshot.cards.every(validCard)) return false;
     if (!Array.isArray(snapshot.keptCards) || !snapshot.keptCards.every(validCard)) return false;
     const hand = [...snapshot.cards, ...snapshot.keptCards];
-    if (hand.length > HAND_SIZE || new Set(hand.map(card => card.id)).size !== hand.length) return false;
+    if (snapshot.passes !== undefined && (snapshot.mode !== 'blind' || !validLoadout(snapshot.passes, PASSES, 1) ||
+        snapshot.passes.some(id => id !== 'pass-coach'))) return false;
+    if (hand.length > handCapacity(snapshot) || new Set(hand.map(card => card.id)).size !== hand.length) return false;
     for (const card of hand) {
       const boughtRound = packedCardRound(card.id);
       if (boughtRound !== null && (snapshot.mode !== 'blind' || boughtRound >= snapshot.round)) return false;
@@ -2430,6 +3112,8 @@
     if (!numeric.every(key => Number.isSafeInteger(snapshot[key]) && snapshot[key] >= 0)) return false;
     if (snapshot.searchedCardId != null && (!snapshot.swapsUsed || !hand.some(card => card.id === snapshot.searchedCardId))) return false;
     const maximumDeckSize = snapshot.mode === 'blind' ? MAX_DECK_SIZE : BASE_CARD_IDS.size;
+    if (snapshot.version > VARIETY_COMPARISON && (!Number.isSafeInteger(snapshot.deckSize) ||
+        snapshot.deckSize < snapshot.drawLeft + hand.length || snapshot.deckSize > maximumDeckSize)) return false;
     if (!snapshot.handsLeft || snapshot.handsLeft > hands || snapshot.swapsLeft > MAX_SWAPS || snapshot.drawLeft + hand.length > maximumDeckSize) return false;
     if (!validUpgradeLevels(snapshot.planetLevels ?? {}, snapshot.mode === 'blind' ? PLANETS_BY_HAND : {}, planetUpgradeLimit(snapshot))) return false;
     const challenge = challengeFor(snapshot);
@@ -2437,7 +3121,7 @@
     if (!validLoadout(snapshot.companions, COMPANIONS, challenge?.banCompanions ? 0 : MAX_COMPANIONS)) return false;
     if (snapshot.companions.some(id => (COMPANIONS[id].comparisonVersion ?? 1) > snapshot.version)) return false;
     return validLastHand(snapshot.lastHand) && validUpgrades(snapshot.upgrades) && validTrace(snapshot.pendingTrace) &&
-      validCompanionGrowth(snapshot.companionGrowth, snapshot.companions) && validCompanionUsage(snapshot.companionUsed);
+      validCompanionGrowth(snapshot.companionGrowth, snapshot.companions, snapshot.version) && validCompanionUsage(snapshot.companionUsed, snapshot.version);
   }
 
   function restoreSettlement(entry) {
@@ -2455,11 +3139,15 @@
   const api = {
     newRun, preview, play, drawAfterPlay, collectPayout, swap, repairStatus, repairTicket, setHandOrder, offerPrice, projectedInterest, previewCompanionReplacement,
     canBuy, buy, sell, canSell, sellPrice, sellCompanion, companionRefund, moveCompanion,
-    leaveShop, chooseRoute, skipBlind, routeSchedule, pendingSkipRewards, restore, rankLabel, rankPoints, ruleFor, traceSource, comparisonContext, compare,
-    canUseFortune, useFortune, fortuneCard, fortuneTargetCount, canSelectFortuneTarget, rerollCost, rerollShop, packChoice, takePack, totalRounds, continueAfterWin, planetUpgradeLimit,
+    leaveShop, chooseRoute, skipBlind, routeSchedule, upcomingTerminal, terminalPlayRestriction, terminalRedrawProblem,
+    pendingSkipRewards, restore, rankLabel, rankPoints, ruleFor, traceSource, comparisonContext, compare, handDiscovered,
+    canUseFortune, useFortune, fortuneCard, fortuneTargetCount, fortuneTargetCards, canSelectFortuneTarget, rerollCost, rerollShop, packChoice, takePack, canAddPlayingPack, canReplacePlayingPack, totalRounds, continueAfterWin, planetUpgradeLimit,
+    packFortuneTargetCards, canSelectPackFortuneTarget, canUsePackFortune, previewPackFortuneDeckChange,
+    deckComposition, previewDeckChange, previewPackDeckChange,
+    handCapacity, fortuneCapacity, companionOfferCapacity,
     SUITS, HANDS, COMPANIONS, SETS, setLinks, setProgress, companionRecommendation, marketBuildFit, searchPartnerFor, MAX_SELECTION, TOTAL_ROUNDS,
     BLINDS, ENDLESS_BLINDS, DECKS, CHALLENGES, MARKS, FINISHES, FORTUNES, PLANETS, PACKS, PASSES,
-    MAX_COMPANIONS, MAX_FORTUNES, MAX_SWAPS, MIN_DECK_SIZE, MAX_DECK_SIZE, INTEREST_STEP, MAX_INTEREST,
+    MAX_COMPANIONS, MAX_FORTUNES, MAX_SWAPS, MIN_DECK_SIZE, MAX_DECK_SIZE, INTEREST_STEP, MAX_INTEREST, REPAIR_TICKETS, SAVE_VERSION, PLAYING_REPLACEMENT_COST,
   };
   root.Burrow = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
