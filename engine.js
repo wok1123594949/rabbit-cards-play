@@ -14,6 +14,7 @@
   const BASE_CARD_IDS = new Set(CARD_SUITS.flatMap(suit => STARTING_RANKS.map(rank => `${suit}-${rank}`)));
   const MIN_DECK_SIZE = 16;
   const MAX_DECK_SIZE = 64;
+  const STUDY_BASE_PER_LEVEL = 8;
   const HANDS = [
     { id: 'flushFive', name: '同花五条', base: 135, factor: 13, hidden: true, description: '五张牌点数相同，花色也相同。' },
     { id: 'flushHouse', name: '同花葫芦', base: 115, factor: 12, hidden: true, description: '三张同点数牌和一对，五张牌花色相同。' },
@@ -210,6 +211,18 @@
 
   function planetGains(planet, comparisonVersion) {
     return (comparisonVersion <= PREVIOUS_BALANCE_VERSION ? PREVIOUS_PLANET_GAINS[planet?.id] : null) ?? planet;
+  }
+
+  function handUpgrades(state, id) {
+    const studyLevel = state.upgrades[id] || 0;
+    const planet = PLANETS_BY_HAND[id];
+    const planetLevel = planet ? state.planetLevels?.[id] || 0 : 0;
+    const gains = planetGains(planet, state.comparisonVersion);
+    return {
+      studyLevel, studyBase: studyLevel * STUDY_BASE_PER_LEVEL, planet, planetLevel, gains,
+      planetBase: (gains?.base ?? 0) * planetLevel,
+      planetFactor: (gains?.factor ?? 0) * planetLevel,
+    };
   }
 
   function buildDeck(deck = null) {
@@ -792,6 +805,18 @@
     return Boolean(hand && (!hand.hidden || state?.settlements?.some(entry => entry.handName === hand.name)));
   }
 
+  function handStats(state) {
+    const plays = new Map();
+    for (const { handName } of state.settlements) plays.set(handName, (plays.get(handName) ?? 0) + 1);
+    return HANDS.filter(hand => !hand.hidden || plays.has(hand.name)).map(hand => {
+      const { studyBase, planetLevel, planetBase, planetFactor } = handUpgrades(state, hand.id);
+      return {
+        hand, level: planetLevel + 1, base: hand.base + studyBase + planetBase, factor: hand.factor + planetFactor,
+        timesPlayed: plays.get(hand.name) ?? 0,
+      };
+    });
+  }
+
   function traceStep(kind, label, detail, source, before, after, unit = '分', status = 'applied') {
     return { kind, label, detail, source, before, after, unit, status };
   }
@@ -857,7 +882,8 @@
         'preview.scoreFloor': ['const score = Math.max('],
       };
       const upgrade = group === 'state' && id === 'upgrades' && Object.hasOwn(HAND_BY_ID, member);
-      const matchingLines = upgrade ? ['const studyLevel =', "add('study'"] : Object.hasOwn(previewLines, reference) ? previewLines[reference] : null;
+      if (upgrade) code = `const STUDY_BASE_PER_LEVEL = ${STUDY_BASE_PER_LEVEL};\n\n${handUpgrades.toString()}`;
+      const matchingLines = Object.hasOwn(previewLines, reference) ? previewLines[reference] : null;
       if (matchingLines) code = preview.toString().split('\n').filter(line => matchingLines.some(fragment => line.includes(fragment))).map(line => line.trim()).join('\n');
     }
     return code ? { file, symbol: reference, code } : null;
@@ -1007,17 +1033,14 @@
     }
 
     add('base', `${hand.name}底分`, hand.description, `HAND_BY_ID.${hand.id}.base`, hand.base);
-    const studyLevel = state.upgrades[hand.id] || 0;
+    const { studyLevel, studyBase, planet, gains, planetLevel, planetBase, planetFactor } = handUpgrades(state, hand.id);
     if (studyLevel) {
-      add('study', '牌谱升级', `已购买 ${studyLevel} 份对应牌谱，每份增加 8 底分。`, `state.upgrades.${hand.id}`, studyLevel * 8);
+      add('study', '牌谱升级', `已购买 ${studyLevel} 份对应牌谱，每份增加 ${STUDY_BASE_PER_LEVEL} 底分。`, `state.upgrades.${hand.id}`, studyBase);
     }
-    const planet = PLANETS_BY_HAND[hand.id];
-    const gains = planetGains(planet, state.comparisonVersion);
-    const planetLevel = state.planetLevels?.[hand.id] || 0;
     if (planet && planetLevel) {
-      add('planetBase', planet.name, `本局${hand.name}已用星历提升 ${planetLevel} 次，每次增加 ${gains.base} 底分。`, `PLANETS.${planet.id}.base`, gains.base * planetLevel);
+      add('planetBase', planet.name, `本局${hand.name}已用星历提升 ${planetLevel} 次，每次增加 ${gains.base} 底分。`, `PLANETS.${planet.id}.base`, planetBase);
       const before = factor;
-      factor += gains.factor * planetLevel;
+      factor += planetFactor;
       trace.push(traceStep('planetFactor', planet.name, `每级星图增加 ${gains.factor} 倍率。`, `PLANETS.${planet.id}.factor`, before, factor, '倍'));
     }
     const base = points;
@@ -3140,7 +3163,7 @@
     newRun, preview, play, drawAfterPlay, collectPayout, swap, repairStatus, repairTicket, setHandOrder, offerPrice, projectedInterest, previewCompanionReplacement,
     canBuy, buy, sell, canSell, sellPrice, sellCompanion, companionRefund, moveCompanion,
     leaveShop, chooseRoute, skipBlind, routeSchedule, upcomingTerminal, terminalPlayRestriction, terminalRedrawProblem,
-    pendingSkipRewards, restore, rankLabel, rankPoints, ruleFor, traceSource, comparisonContext, compare, handDiscovered,
+    pendingSkipRewards, restore, rankLabel, rankPoints, ruleFor, traceSource, comparisonContext, compare, handDiscovered, handStats,
     canUseFortune, useFortune, fortuneCard, fortuneTargetCount, fortuneTargetCards, canSelectFortuneTarget, rerollCost, rerollShop, packChoice, takePack, canAddPlayingPack, canReplacePlayingPack, totalRounds, continueAfterWin, planetUpgradeLimit,
     packFortuneTargetCards, canSelectPackFortuneTarget, canUsePackFortune, previewPackFortuneDeckChange,
     deckComposition, previewDeckChange, previewPackDeckChange,

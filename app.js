@@ -23,7 +23,7 @@
     'hands', 'swaps', 'coins', 'coin-wallet', 'coin-gain', 'coin-particles', 'crew', 'crew-count',
     'preview-kind', 'preview-cause', 'preview-total', 'played-cards', 'table-message', 'deck', 'deck-count', 'selected-count',
     'hand', 'hand-order-status', 'sort-hand', 'discard', 'repair-progress', 'play', 'record', 'help', 'audio', 'audio-label', 'restart', 'table-sparks',
-    'modal', 'modal-title', 'modal-eyebrow', 'modal-content', 'modal-close', 'catalog', 'sets-open',
+    'modal', 'modal-title', 'modal-eyebrow', 'modal-content', 'modal-close', 'catalog', 'sets-open', 'hand-stats-open',
     'game-menu', 'menu-toggle', 'menu-settlement', 'tip-text', 'tip-suggest', 'effect-tip', 'score-beat', 'build-payoff',
     'score-meter', 'running-base', 'running-factor', 'running-product', 'motion-labels',
     'fortune-group', 'fortune-count', 'fortune-slots',
@@ -66,7 +66,6 @@
   };
   const scoreTransferMs = 320;
   const suitOrder = ['spades', 'hearts', 'clubs', 'diamonds'];
-  const planetForHand = new Map(Object.values(game.PLANETS).map(card => [card.effect.value, card]));
   const companionRecommendationText = { duo: '现有伙伴的套装搭档', archetype: '适合当前构筑', pivot: '可转三条构筑' };
   const sealUpgradeHint = '可换下拓本查验员。每张灯印只吃一位伙伴的复打。';
   const companionScoreSource = /^COMPANIONS\.([^.]+)\.(?:points|repeatCard|onScore|surge)$/;
@@ -1258,6 +1257,7 @@
     else nodes.play.removeAttribute('aria-label');
     nodes.play.disabled = busy || (playing && (!selected.size || Boolean(playProblem)));
     nodes.discard.disabled = busy || !playing || !state.swapsLeft || !selected.size || state.draw.length < selected.size || Boolean(redrawProblem);
+    nodes['hand-stats-open'].disabled = busy;
     if (playProblem) nodes.play.setAttribute('aria-description', playProblem);
     else nodes.play.removeAttribute('aria-description');
     if (redrawProblem) nodes.discard.setAttribute('aria-description', redrawProblem);
@@ -1926,6 +1926,47 @@
     return i18n.effect(element('p', 'modal-text effect-description'), text);
   }
 
+  function handStatsTable(showDescriptions = false) {
+    const sheet = element('table', showDescriptions ? 'type-table' : 'type-table hand-stats-table');
+    const header = element('thead', '');
+    const headerRow = element('tr', '');
+    for (const label of ['牌型', '等级', '底分', '倍率', showDescriptions ? '条件' : '打出次数']) {
+      const cell = element('th', '', label);
+      cell.scope = 'col';
+      headerRow.append(cell);
+    }
+    header.append(headerRow);
+    const rows = element('tbody', '');
+    for (const { hand, level, base, factor, timesPlayed } of game.handStats(state)) {
+      const row = element('tr', '');
+      row.dataset.handType = hand.id;
+      const name = element('th', '', hand.name);
+      name.scope = 'row';
+      const levelCell = element('td', 'hand-stat-number');
+      const levelChip = element('span', 'hand-stat-level', number.format(level));
+      levelChip.toggleAttribute('data-leveled', level > 1);
+      levelCell.append(levelChip);
+      row.append(name, levelCell);
+      for (const [tone, value] of [['base', number.format(base)], ['factor', `×${number.format(factor)}`]]) {
+        const cell = element('td', 'hand-stat-number');
+        cell.append(element('span', `hand-stat-${tone}`, value));
+        row.append(cell);
+      }
+      row.append(showDescriptions ? element('td', '', hand.description)
+        : element('td', 'hand-stat-number hand-stat-plays', number.format(timesPlayed)));
+      rows.append(row);
+    }
+    sheet.append(header, rows);
+    return sheet;
+  }
+
+  function handStatsView() {
+    modalTitle('本局牌型');
+    const sheet = handStatsTable();
+    sheet.setAttribute('aria-labelledby', 'modal-title');
+    nodes['modal-content'].append(sheet);
+  }
+
   function helpView() {
     modalTitle('怎么打牌');
     const steps = element('ol', 'help-steps');
@@ -1939,30 +1980,6 @@
       steps.append(item);
     }
 
-    const sheet = element('table', 'type-table');
-    const header = element('thead', '');
-    const headerRow = element('tr', '');
-    for (const label of ['牌型', '牌型等级', '底分', '倍率', '条件']) {
-      const cell = element('th', '', label);
-      cell.scope = 'col';
-      headerRow.append(cell);
-    }
-    header.append(headerRow);
-    const rows = element('tbody', '');
-    for (const type of game.HANDS.filter(hand => game.handDiscovered(state, hand.id))) {
-      const row = element('tr', '');
-      const upgrades = state.planetLevels[type.id] || 0;
-      const planet = planetForHand.get(type.id);
-      const base = type.base + (state.upgrades[type.id] || 0) * 8 + upgrades * (planet?.base || 0);
-      const factor = type.factor + upgrades * (planet?.factor || 0);
-      const name = element('th', '', type.name);
-      name.scope = 'row';
-      row.append(name);
-      for (const value of [upgrades + 1, base, `×${number.format(factor)}`, type.description]) row.append(element('td', '', value));
-      rows.append(row);
-    }
-    sheet.append(header, rows);
-
     const topics = element('div', 'help-topics');
     for (const [title, notes, extra] of [
       ['计分与牌型', [
@@ -1970,7 +1987,7 @@
         '只有组成牌型的牌计入牌点，并触发自身的灯印、牌纹和工艺。高牌只计最高的一张。',
         '倍率 +2 会把当前倍率加 2。倍率 ×2 会让当前倍率翻倍。',
         '横拖手牌或伙伴牌时，相邻卡牌会让位。手牌和伙伴各自从左到右结算。也可以聚焦卡牌，再按 Shift + 左或右方向键移动。',
-      ], sheet],
+      ], handStatsTable(true)],
       ['车程与夜市', [
         '夜行列车主线有八段车程。每段依次停靠小站台、大站台和终点站。完成主线后可继续无尽，本站规则可在站票上查看。',
         '跳过小站台或大站台可领取车票奖励，并放弃本站达标奖励和夜市。终点站须达标才能继续。',
@@ -3285,7 +3302,7 @@
     nodes.modal.toggleAttribute('data-blind-select', view === 'route' && state.mode === 'blind');
     nodes['modal-content'].replaceChildren();
     const views = {
-      help: helpView, deck: deckView, route: () => routeView(detail), payout: payoutView, won: finishView, lost: finishView,
+      help: helpView, 'hand-stats': handStatsView, deck: deckView, route: () => routeView(detail), payout: payoutView, won: finishView, lost: finishView,
       restart: restartView,
       catalog: catalogView, sets: setsView, settlement: () => settlementView(detail), blind: blindView,
       'route-rule': () => stageRuleView(detail, detail.ruleLabel, true),
@@ -3505,6 +3522,7 @@
     showModal('sets');
   });
   nodes['menu-settlement'].addEventListener('click', () => showModal('settlement', state.phase === 'shop' ? 'shop' : null));
+  nodes['hand-stats-open'].addEventListener('click', () => showModal('hand-stats'));
   nodes.help.addEventListener('click', () => showModal('help'));
   nodes.restart.addEventListener('click', () => showModal('restart'));
   nodes['home-start'].addEventListener('click', () => showModal('restart'));

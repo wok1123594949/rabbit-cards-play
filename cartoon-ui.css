@@ -210,6 +210,64 @@ body {
 .ledger .resources > div + div { border-color: var(--line); }
 .ledger .resources strong { color: var(--rail-paper); }
 
+.ledger .hand-stats-trigger {
+  grid-column: 1 / -1;
+  min-block-size: 40px;
+  padding: 3px 8px;
+  border: 1px solid var(--rail-line);
+  border-radius: 7px;
+  background: var(--rail-deep);
+  color: var(--rail-paper);
+  font-weight: 800;
+  line-height: 1.15;
+  touch-action: manipulation;
+}
+
+.ledger .hand-stats-trigger:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--rail-raised);
+  border-color: var(--rail-mint);
+}
+
+#modal[data-view="hand-stats"] { inline-size: min(31rem, calc(100% - 16px)); }
+
+#modal .hand-stats-table {
+  color: var(--rail-paper);
+  font-size: clamp(13px, 2.7dvh, 16px);
+  line-height: 1.2;
+}
+
+#modal .hand-stats-table :is(th, td) { border-color: var(--line); }
+#modal .hand-stats-table th[scope="row"] { color: inherit; overflow-wrap: anywhere; }
+#modal .hand-stats-table :is(th:not(:first-child), td) { text-align: center; }
+#modal .hand-stats-table tbody tr:last-child > * { border-block-end: 0; }
+#modal .hand-stats-table tbody tr:nth-child(odd) { background: var(--rail-deep); }
+.hand-stats-table .hand-stat-number { font-variant-numeric: tabular-nums; }
+
+.hand-stats-table :is(.hand-stat-level, .hand-stat-base, .hand-stat-factor) {
+  display: inline-block;
+  min-inline-size: 2.15em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 800;
+}
+
+.hand-stats-table .hand-stat-level { background: var(--rail-raised); }
+.hand-stats-table .hand-stat-level[data-leveled], .hand-stats-table .hand-stat-base {
+  background: var(--rail-mint);
+  color: var(--rail-ink);
+}
+.hand-stats-table .hand-stat-factor { background: #ffa28d; color: var(--rail-ink); }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .ledger .hand-stats-trigger { min-block-size: 28px; font-size: clamp(11px, 2.7dvh, 14px); }
+}
+
+@media (orientation: landscape) and (max-height: 320px) {
+  #modal .hand-stats-table { line-height: 1.1; }
+  #modal .hand-stats-table :is(th, td) { padding-block: 2px; }
+  .hand-stats-table :is(.hand-stat-level, .hand-stat-base, .hand-stat-factor) { padding-block: 0; }
+}
+
 .play-area #table-zone {
   --table-gold: var(--rail-apricot);
   border: 2px solid var(--rail-ink);
